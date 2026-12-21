@@ -57,7 +57,7 @@ const UNIFIED_PHASE={'Before inspiration':'Start of the last recorded breath. So
 const UNIFIED_ELI5='Picture air pockets joined to straws. Air in makes dots grow; air out makes them shrink. A big lung can stay big for two different reasons. Some air is simply held at the PEEP you set, so it is meant to stay. Other air has not finished leaving because the straws take time. A pocket can also open or close while this happens. A blue ring while breathing out means that pocket’s inside pressure is still at least 1 cmH2O above the between-breath airway pressure. Blue is not a diagnosis, and red marks an assumed expansion level, not injury.';
 const labelFor=(frame,index,trajectory)=>{const name=frameLabel(frame,index,trajectory);return trajectory.kind===UNIFIED_KIND&&name==='Pressure release'?'Start expiration':name;};
 const colors={};
-function refreshColors(){const css=getComputedStyle(document.documentElement);for(const [key,token] of Object.entries({a:'--mon-current',b:'--mon-snap',open:'--open',cyclic:'--cyclic',over:'--over',closed:'--closed',surface:'--surface-2',grid:'--mon-grid',ink:'--ink'}))colors[key]=css.getPropertyValue(token).trim();}
+function refreshColors(){const css=getComputedStyle(document.documentElement);for(const [key,token] of Object.entries({a:'--mon-current',b:'--mon-snap',seriesA:'--a',seriesB:'--b',open:'--open',cyclic:'--cyclic',over:'--over',closed:'--closed',surface:'--surface-2',grid:'--mon-grid',cardGrid:'--grid-fine',axis:'--mon-axis',monFlag:'--mon-flag',monBg:'--mon-bg',monText:'--mon-text',ink:'--ink',ring:'--ring-air'}))colors[key]=css.getPropertyValue(token).trim();}
 refreshColors();
 const fmt=(x,n=0)=>{if(!Number.isFinite(x))return '--';const text=x.toFixed(n);return Number(text)===0?Math.abs(x).toFixed(n):text;};
 const pct=x=>Number.isFinite(x)?fmt(x*100)+'%':'--';
@@ -256,8 +256,8 @@ function drawMap(k,result,frame){
     ctx.globalAlpha=state==='closed'?.75:.4+.6*f;ctx.fillStyle=state==='open'&&frame?.unitRatio?expansionColor(frame.unitRatio[i]):colors[state];ctx.beginPath();ctx.arc(x,y,radius,0,2*Math.PI);ctx.fill();
     if(cyclic){ctx.globalAlpha=1;ctx.strokeStyle=colors.ink;ctx.lineWidth=1.4;ctx.setLineDash([2,2]);ctx.stroke();ctx.setLineDash([]);}
     if(high){ctx.globalAlpha=Math.max(.2,f)*(1-(transitionWeight??0));ctx.strokeStyle=colors.over;ctx.lineWidth=1.2;ctx.strokeRect(x-radius-1,y-radius-1,2*radius+2,2*radius+2);}
-    if(flowMode&&u.active&&u.volumeEI-u.relaxedVolume>1e-9&&v-u.relaxedVolume>EXTRA_AIR_RING_FRACTION*(u.volumeEI-u.relaxedVolume)){ctx.globalAlpha=.8;ctx.strokeStyle='#798ec5';ctx.lineWidth=.8;ctx.beginPath();ctx.arc(x,y,radius+1.2,0,2*Math.PI);ctx.stroke();}
-    if(unified&&frame&&(frame.phase==='release'||frame.phase==='expiration')&&frame.unitAlveolar&&frame.unitAlveolar[i]-frame.pressure>=1){ctx.globalAlpha=.9;ctx.strokeStyle='#798ec5';ctx.lineWidth=1.3;ctx.beginPath();ctx.arc(x,y,radius+1.6,0,2*Math.PI);ctx.stroke();}
+    if(flowMode&&u.active&&u.volumeEI-u.relaxedVolume>1e-9&&v-u.relaxedVolume>EXTRA_AIR_RING_FRACTION*(u.volumeEI-u.relaxedVolume)){ctx.globalAlpha=.8;ctx.strokeStyle=colors.ring;ctx.lineWidth=.8;ctx.beginPath();ctx.arc(x,y,radius+1.2,0,2*Math.PI);ctx.stroke();}
+    if(unified&&frame&&(frame.phase==='release'||frame.phase==='expiration')&&frame.unitAlveolar&&frame.unitAlveolar[i]-frame.pressure>=1){ctx.globalAlpha=.9;ctx.strokeStyle=colors.ring;ctx.lineWidth=1.3;ctx.beginPath();ctx.arc(x,y,radius+1.6,0,2*Math.PI);ctx.stroke();}
     positions[k].push({x,y,u,state});
   });ctx.globalAlpha=1;
   const name=frame?.loopWeight!==undefined?'Visual replay transition':frame?.transitionWeight!==undefined?'Visual expiration transition':frame&&result.trajectory?labelFor(frame,currentFrameIndex,result.trajectory):phase==='ei'?'end inspiration':'before inspiration';
@@ -311,7 +311,7 @@ function baseChart(svg,xDomain,yDomain,xLabel,yLabel){
     const v=xDomain[0]+i*(xDomain[1]-xDomain[0])/4;
     svg.append(svgEl('text',{x:x(v),y:h-bottom+22,'text-anchor':'middle'},fmt(v,xDomain[1]<=10?1:0)));
   }
-  svg.append(svgEl('line',{x1:left,y1:h-bottom,x2:w-right,y2:h-bottom,stroke:'#7E918B'}));
+  svg.append(svgEl('line',{x1:left,y1:h-bottom,x2:w-right,y2:h-bottom,stroke:colors.axis}));
   svg.append(svgEl('text',{x:(left+w-right)/2,y:h-8,'text-anchor':'middle'},xLabel));
   svg.append(svgEl('text',{x:15,y:top+(h-top-bottom)/2,transform:`rotate(-90 15 ${top+(h-top-bottom)/2})`,'text-anchor':'middle'},yLabel));
   return {x,y,w,h,left,right,top,bottom};
@@ -348,10 +348,10 @@ function drawSweep(){
       const points=r[direction];
       line(svg,points.map(p=>({x:p.peep,y:p.openEE*100})),s,c,direction==='ascending'?'':'2 4',.25);
       line(svg,points.map(p=>({x:p.peep,y:p.over*100})),s,c,direction==='ascending'?'6 4':'6 3 2 3',.25);
-      for(const p of points.filter(p=>p.limited))svg.append(svgEl('circle',{cx:s.x(p.peep),cy:s.y(p.openEE*100),r:5,fill:'none',stroke:'#b99530','stroke-width':2}));
+      for(const p of points.filter(p=>p.limited))svg.append(svgEl('circle',{cx:s.x(p.peep),cy:s.y(p.openEE*100),r:5,fill:'none',stroke:colors.monFlag,'stroke-width':2}));
     }
   });
-  svg.setAttribute('aria-label','PEEP sweep. Solid: aerated tissue as PEEP rises. Dashed: tissue above the assumed stretch threshold as PEEP rises. Dotted and dash-dot: corresponding paths as PEEP falls. Patient A green; Patient B blue. Rings indicate the pressure ceiling.');
+  svg.setAttribute('aria-label','PEEP sweep. Solid: aerated tissue as PEEP rises. Dashed: tissue above the assumed stretch threshold as PEEP rises. Dotted and dash-dot: corresponding paths as PEEP falls. Patient A blue; Patient B terracotta. Rings indicate the pressure ceiling.');
   renderSweepStep();
 }
 function renderSweepStep(announce=false){
@@ -511,13 +511,13 @@ function drawPressureField(k,frame,field,p,kind){
   const width=svg.clientWidth||350,height=118,left=55,right=20,top=20,bottom=86;
   svg.setAttribute('viewBox',`0 0 ${width} ${height}`);
   const x=v=>left+(Math.max(-50,Math.min(50,v))+50)/100*(width-left-right),y=d=>top+d*(bottom-top);
-  for(const v of [-50,0,50]){svg.append(svgEl('line',{x1:x(v),x2:x(v),y1:top,y2:bottom,stroke:colors.grid,'stroke-width':.6}));svg.append(svgEl('text',{x:x(v),y:104,'text-anchor':'middle'},String(v)));}
+  for(const v of [-50,0,50]){svg.append(svgEl('line',{x1:x(v),x2:x(v),y1:top,y2:bottom,stroke:colors.cardGrid,'stroke-width':.6}));svg.append(svgEl('text',{x:x(v),y:104,'text-anchor':'middle'},String(v)));}
   svg.append(svgEl('text',{x:2,y:top+4},'Ventral'));svg.append(svgEl('text',{x:2,y:bottom},'Dorsal'));
   const a=p.pplVentral,b=p.pplDorsal,ya=y(0),yb=y(1),paw=frame.pressure,flowish=kind!=='quasi-static-steps',alv=kind===UNIFIED_KIND&&Number.isFinite(frame.meanAlveolar)?frame.meanAlveolar:null;
-  svg.append(svgEl('polygon',{points:`${x(paw)},${ya} ${x(a)},${ya} ${x(b)},${yb} ${x(paw)},${yb}`,fill:'#798ec5',opacity:.12}));
+  svg.append(svgEl('polygon',{points:`${x(paw)},${ya} ${x(a)},${ya} ${x(b)},${yb} ${x(paw)},${yb}`,fill:colors.ring,opacity:.14}));
   svg.append(svgEl('line',{x1:x(a),x2:x(b),y1:ya,y2:yb,stroke:'#9373b5','stroke-width':2}));
-  svg.append(svgEl('line',{x1:x(paw),x2:x(paw),y1:ya,y2:yb,stroke:colors.a,'stroke-width':2}));
-  if(alv!==null)svg.append(svgEl('line',{x1:x(alv),x2:x(alv),y1:ya,y2:yb,stroke:colors.b,'stroke-width':2,'stroke-dasharray':'5 3'}));
+  svg.append(svgEl('line',{x1:x(paw),x2:x(paw),y1:ya,y2:yb,stroke:colors.seriesA,'stroke-width':2}));
+  if(alv!==null)svg.append(svgEl('line',{x1:x(alv),x2:x(alv),y1:ya,y2:yb,stroke:colors.seriesB,'stroke-width':2,'stroke-dasharray':'5 3'}));
   svg.append(svgEl('circle',{cx:x(p.pesModel),cy:y(field.dEs),r:4,fill:'#9373b5',stroke:colors.surface,'stroke-width':1}));
   svg.append(svgEl('text',{x:left,y:12},alv===null?'Airway (line) · Pleural (slope) · Pes surrogate (dot)':'Paw · Mean Palv (dashed) · Pleural · Pes'));
   const outside=[paw,a,b,p.pesModel,...(alv===null?[]:[alv])].some(v=>v < -50||v > 50);
@@ -561,7 +561,7 @@ function renderFrame(announce=false){
   if(displayFrames&&displayKind!=='loop'){$('breath-phase').textContent=`Expiration transition (visual) · ${fmt(replayTime,2)} / ${fmt(trajectory.cycle,2)} s`;$('phase-story').textContent='A smooth display blend joins two calculated moments. It is not a new airflow calculation.';}
   if(displayKind==='loop'){const first=trajectory.frames[0],last=trajectory.frames.at(-1);$('breath-phase').textContent='Replay transition (visual)';$('phase-story').textContent=`Same recorded breath: end-to-start difference ${fmt(last.volume-first.volume,1)} mL and ${fmt((last.open-first.open)*100,2)} percentage points of aeration.`;}
   if(announce)$('breath-announce').textContent=$('breath-phase').textContent;
-  if(window.ardsPVScales){const scales=window.ardsPVScales;document.querySelectorAll('#pv-chart .breath-cursor').forEach(e=>e.remove());currentFrames.forEach((frame,i)=>{if(frame)$('pv-chart').append(svgEl('circle',{class:'breath-cursor',cx:scales.x(frame.volume/1000),cy:scales.y(scales.external?frame.transrespPressure:frame.pressure),r:4,fill:i?colors.b:colors.a,stroke:'#fff','stroke-width':1}));});}
+  if(window.ardsPVScales){const scales=window.ardsPVScales;document.querySelectorAll('#pv-chart .breath-cursor').forEach(e=>e.remove());currentFrames.forEach((frame,i)=>{if(frame)$('pv-chart').append(svgEl('circle',{class:'breath-cursor',cx:scales.x(frame.volume/1000),cy:scales.y(scales.external?frame.transrespPressure:frame.pressure),r:4,fill:i?colors.b:colors.a,stroke:colors.monText,'stroke-width':1}));});}
 }
 function tickPlayback(now){
   if(!playing||document.hidden||$('explore').hidden||reducedMotion.matches){pausePlayback();return;}

@@ -52,10 +52,10 @@ try{
  assert.deepEqual(errors,[]);
  // Match the reference palette and verify theme persistence and system preferences.
  await page.emulateMedia({colorScheme:'light'});
- assert.equal(await page.locator('.masthead').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(14, 43, 115)');
+ assert.equal(await page.locator('.masthead').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(244, 241, 233)');
  await page.locator('#theme-toggle').click();
  assert.equal(await page.locator('html').getAttribute('data-theme'),'dark');
- assert.equal(await page.locator('body').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(17, 22, 21)');
+ assert.equal(await page.locator('body').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(20, 22, 20)');
  await page.reload();await page.waitForFunction(()=>window.ardsResults);
  assert.equal(await page.locator('html').getAttribute('data-theme'),'dark');
  await page.locator('#set-baseline').click();await page.waitForFunction(()=>!document.getElementById('apply-adjustment').disabled);
@@ -71,7 +71,7 @@ try{
  }
  await page.evaluate(()=>localStorage.removeItem('ards-theme'));await page.emulateMedia({colorScheme:'dark'});
  await page.reload();await page.waitForFunction(()=>window.ardsResults);
- assert.equal(await page.locator('body').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(17, 22, 21)');
+ assert.equal(await page.locator('body').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(20, 22, 20)');
  assert.equal(await page.locator('#theme-toggle').textContent(),'Light mode');
  const renderBeforePbw=await page.evaluate(()=>window.ardsRenderCounter);
  await page.locator('#pbw').evaluate(el=>{el.value='80';el.dispatchEvent(new Event('input'));});
