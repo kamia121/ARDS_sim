@@ -1,0 +1,27 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { CASES, PEEPS, VTS, START, USUAL_VT, deal, result, score, target } from '../src/lab/cases.js';
+import { TABLE } from '../src/lab/cases.data.js';
+import { feedback } from '../src/lab/play.js';
+import { settleCase, START_VENT } from '../scripts/cases.mjs';
+
+const settings = PEEPS.flatMap(peep => VTS.map(vt => ({ peep, vt }))), GAIN = ['opens', 'wet'], LITTLE = ['filled', 'late', 'tiny'];
+
+test('the stored table matches the model', () => {
+  assert.equal(START.peep, START_VENT.peep); assert.equal(START.vt, START_VENT.vt);
+  CASES.forEach((c, k) => { const i = (3 * k + 1) % PEEPS.length, j = (2 * k + 1) % VTS.length; assert.deepEqual(settleCase(c, PEEPS[i], VTS[j]), TABLE[c.id][i][j], `${c.id}: run node scripts/cases.mjs`); });
+});
+test('the target scores 100, nothing scores more, and a CT costs points', () => { for (const c of CASES) { const t = target(c.id); assert.equal(score(c.id, t).points, 100); assert.equal(score(c.id, t, true).points, 90); assert.ok(settings.every(s => { const { points } = score(c.id, s); return points >= 0 && points <= 100; })); } });
+test('no target uses a tidal volume above 6 mL/kg, and larger breaths always cost points', () => { for (const c of CASES) { assert.ok(target(c.id).vt <= USUAL_VT); for (const { peep, vt } of settings) if (vt > USUAL_VT) assert.ok(score(c.id, { peep, vt }).points <= 100 - 10 * (vt - USUAL_VT)); } });
+test('recruitable lungs need more PEEP, and each group would do badly at the target of the other', () => {
+  for (const a of GAIN) for (const b of LITTLE) { const x = target(a), y = target(b); assert.ok(x.peep >= y.peep + 8, `${a} ${b}`); assert.ok(score(b, { peep: x.peep, vt: 6 }).points < 70 && score(a, { peep: y.peep, vt: 6 }).points < 70, `${a} ${b}`); }
+});
+test('driving pressure gives the clue the task text promises', () => {
+  const dp = (id, peep) => result(id, { peep, vt: 6 }).dp;
+  for (const id of [...GAIN, 'wall']) assert.ok(Math.abs(dp(id, 16) - dp(id, 5)) < .6, `${id} level`); for (const id of LITTLE) assert.ok(dp(id, 16) - dp(id, 5) > 2, `${id} climbs`);
+});
+test('a stiff chest wall needs more PEEP than its plateau pressure suggests', () => { const t = target('wall'); assert.ok(t.peep >= 18 && t.pplat > 30 && t.over < .02, JSON.stringify(t)); });
+test('a game has five different patients, one of each kind first, and hides the last three', () => {
+  for (let k = 0; k < 200; k++) { const g = deal(); assert.equal(new Set(g.map(x => x.id)).size, 5); assert.ok(GAIN.includes(g[0].id) && ['filled', 'late'].includes(g[1].id)); assert.deepEqual(g.map(x => x.hidden), [false, false, true, true, true]); }
+});
+test('feedback always explains a score', () => { for (const c of CASES) for (const s of settings) { const r = score(c.id, s), text = feedback(r); assert.ok(text.length && !/NaN|undefined/.test(text.join())); if (r.points < 90) assert.ok(!text.join().startsWith('Your setting opened about as much'), `${c.id} ${JSON.stringify(s)} ${r.points}`); } });

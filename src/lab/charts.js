@@ -86,16 +86,6 @@ function yAxis(g, th, { lo, hi, top, bottom, right, format = String, gap = 22 })
   return left;
 }
 
-// Spread label centres at least `gap` apart inside [lo, hi].
-function spread(items, lo, hi, gap = 12) {
-  items.sort((p, q) => p.y - q.y);
-  let prev = lo - gap;
-  for (const it of items) prev = it.y = Math.max(it.y, prev + gap);
-  prev = hi + gap;
-  for (let i = items.length - 1; i >= 0; i--) prev = items[i].y = Math.min(items[i].y, prev - gap);
-  return items;
-}
-
 const hits = (r, boxes) => boxes.some(b => r.x < b.x + b.w + 3 && b.x < r.x + r.w + 3 && r.y < b.y + b.h && b.y < r.y + r.h);
 
 /* ---------- sweep waveform ---------- */
@@ -264,16 +254,21 @@ export function drawTitration(canvas, { peep = [], collapse = [], over = [], tru
   const { g, w, h, th } = c;
   text(g, fit(g, title, w - 4), 2, 8, th.axis);
   const series = [
-    { y: truthCollapse, color: th.collapse, name: 'closed', truth: true },
-    { y: truthOver, color: th.over, name: 'past limit', truth: true },
+    { y: truthCollapse, color: th.collapse, name: 'closed (actual)', truth: true },
+    { y: truthOver, color: th.over, name: 'overstretched (actual)', truth: true },
     { y: collapse, color: th.collapse, name: 'collapse' },
-    { y: over, color: th.over, name: 'over' },
+    { y: over, color: th.over, name: 'overdistension' },
   ].filter(s => s.y?.length);
   const peak = Math.max(0, ...series.flatMap(s => s.y.filter(Number.isFinite))) * 100;
   const yMax = Math.max(20, Math.ceil(peak / 10 - 1e-6) * 10);
+  // A key under the title names the lines, because their ends run together at high PEEP.
+  let kx = 2, rows = 1;
+  for (const s of [...series].sort((a, b) => !!a.truth - !!b.truth)) {
+    const need = width(g, s.name) + 24; if (kx > 2 && kx + need > w) { kx = 2; rows++; }
+    const y = HEAD + rows * 15 - 6; g.setLineDash(s.truth ? [4, 3] : []); line(g, kx, y, kx + 18, y, s.color, 2); g.setLineDash([]); text(g, s.name, kx + 23, y, th.text); kx += need + 12;
+  }
   // Two rows above the plot hold the marker labels.
-  const top = HEAD + 30, bottom = h - 30;
-  const right = w - Math.ceil(Math.max(0, ...series.map(s => width(g, s.name)))) - 10;
+  const head = HEAD + rows * 15, top = head + 32, bottom = h - 30, right = w - 8;
   const left = yAxis(g, th, { lo: 0, hi: yMax, top, bottom, right, format: v => `${v}%` });
   let lo = Math.min(...peep), hi = Math.max(...peep);
   if (lo === hi) { lo -= 1; hi += 1; }
@@ -294,7 +289,7 @@ export function drawTitration(canvas, { peep = [], collapse = [], over = [], tru
   const marker = (value, label, color, strong) => {
     if (value == null || !Number.isFinite(value) || value < lo || value > hi) return;
     const x = X(value), tw = width(g, label);
-    const r = { x: Math.max(2, Math.min(x - tw / 2, w - tw - 2)), y: HEAD + 2, w: tw, h: 12 };
+    const r = { x: Math.max(2, Math.min(x - tw / 2, w - tw - 2)), y: head + 3, w: tw, h: 12 };
     if (hits(r, boxes)) r.y += 13;
     // Keep the label clear of an earlier marker's line.
     for (const sx of stems) {
@@ -311,7 +306,6 @@ export function drawTitration(canvas, { peep = [], collapse = [], over = [], tru
   marker(crossing, `crossing ${crossing?.toFixed(1)}`, th.text, true);
   marker(current, `set ${current == null ? '' : +current.toFixed(1)}`, th.axis, false);
 
-  const ends = [];
   for (const s of series) {
     g.globalAlpha = s.truth ? 0.6 : 1;
     g.setLineDash(s.truth ? [5, 4] : []);
@@ -322,13 +316,8 @@ export function drawTitration(canvas, { peep = [], collapse = [], over = [], tru
     pts.forEach(([x, y], k) => (k ? g.lineTo(x, y) : g.moveTo(x, y)));
     g.stroke();
     if (!s.truth) for (const [x, y] of pts) { g.beginPath(); g.arc(x, y, 2.25, 0, 2 * Math.PI); g.fill(); }
-    if (pts.length) ends.push({ y: pts.at(-1)[1], s });
     g.globalAlpha = 1;
   }
   g.setLineDash([]);
-  for (const { y, s } of spread(ends, top, bottom)) {
-    g.globalAlpha = s.truth ? 0.6 : 1;
-    text(g, s.name, right + 6, y, s.color);
-  }
   g.globalAlpha = 1;
 }
