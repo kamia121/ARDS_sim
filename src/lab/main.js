@@ -29,8 +29,8 @@ const READS = [
   ['Transpulmonary, end inspiration', b => b.pl.toFixed(1), 'cmH2O'],
   ['Tidal / static strain', b => `${b.dynamic.toFixed(2)} / ${b.static.toFixed(2)}`],
   ['Tidal or release volume', b => b.vtkg.toFixed(1), 'mL/kg'],
-  ['Breaths', b => b.rr.toFixed(0), '/min'],
-  ['Minute ventilation', b => b.minute.toFixed(1), 'L/min'],
+  ['Alveolar pressure, end expiration', b => b.pee.toFixed(1), 'cmH2O'],
+  ['Minute ventilation', b => b.minute.toFixed(1), 'L/min', undefined, b => `at ${b.rr.toFixed(0)}/min`],
   ['Mechanical power', b => b.power.toFixed(0), 'J/min']
 ];
 const patients = NAMES.map((name, i) => {
@@ -57,7 +57,7 @@ function describeVent(p) {
 }
 function readouts(p) {
   const s = p.sim, b = s.breath; if (p.shown === s.breaths) return; p.shown = s.breaths;
-  READS.forEach(([, value, unit, hot], k) => { p.values[k].replaceChildren(value(b), ...(unit ? [' ', el('small', { textContent: unit })] : [])); p.values[k].className = hot?.(b) ? 'hot' : ''; });
+  READS.forEach(([, value, unit, hot, extra], k) => { p.values[k].replaceChildren(value(b), ...(unit ? [' ', el('small', { textContent: extra ? `${unit} ${extra(b)}` : unit })] : [])); p.values[k].className = hot?.(b) ? 'hot' : ''; });
   p.foam?.setCyclic(s.lastEI.open, s.lastEE.open);
   p.canvas.setAttribute('aria-label', `Patient ${p.name}, ${PATIENTS[p.kind].name}: ${pct(b.openEE)} of the lung open at end expiration, ${pct(b.over)} of open lung past the strain limit`);
   dirty = true;
@@ -83,7 +83,7 @@ document.querySelectorAll('[data-target]').forEach(b => b.onclick = () => { targ
 document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { change({ mode: b.dataset.mode }); showControls(); });
 
 /* ---------- scenarios ---------- */
-const COMPARE = [['Open lung', b => pct(b.openEE)], ['Past strain limit', b => pct(b.over)], ['Driving pressure, cmH2O', b => b.dp.toFixed(1)], ['Plateau pressure, cmH2O', b => b.pplat.toFixed(1)], ['Transpulmonary pressure, cmH2O', b => b.pl.toFixed(1)], ['Tidal strain', b => b.dynamic.toFixed(2)], ['Static strain', b => b.static.toFixed(2)], ['Opens and closes', b => pct(b.cyclic)]];
+const COMPARE = [['Open lung', b => pct(b.openEE)], ['Past strain limit', b => pct(b.over)], ['Driving pressure, cmH2O', b => b.dp.toFixed(1)], ['Plateau pressure, cmH2O', b => b.pplat.toFixed(1)], ['Transpulmonary pressure, cmH2O', b => b.pl.toFixed(1)], ['Alveolar pressure at end expiration, cmH2O', b => b.pee.toFixed(1)], ['Tidal strain', b => b.dynamic.toFixed(2)], ['Static strain', b => b.static.toFixed(2)], ['Opens and closes', b => pct(b.cyclic)]];
 let scenario = null, turn = 0, applied = false;
 const chips = SCENARIOS.map(s => el('button', { type: 'button', textContent: s.name, onclick: () => open(s) })); $('scenarios').append(...chips);
 
