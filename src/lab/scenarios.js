@@ -84,7 +84,7 @@ export const SCENARIOS = [
     short: ([a, b]) => [
       `It more than doubled in both patients. In patient A, ${pct(a.after.cyclic)} of the lung now closed and reopened with every release, up from ${pct(a.before.cyclic)}.`,
       `A short release traps some gas, and the trapped gas acts like PEEP. The pressure left in patient A’s lung fell from ${f1(a.before.pee)} to ${f1(a.after.pee)} cmH2O with the longer release.`,
-      'With P low set at 0, the release time does the job that PEEP does in other modes. A small change in it matters.'
+      'With P low set at 0, the release time does the job that PEEP does in other modes. Changing it changes how much lung stays open.'
     ],
     explain: ([a, b]) => [
       `Holding pressure adds static strain. Cyclic work is done on the lung during each release and reinflation. Lengthening the release raised tidal strain from ${f2(a.before.dynamic)} to ${f2(a.after.dynamic)} in patient A. In patient B, tidal strain rose from ${f2(b.before.dynamic)} to ${f2(b.after.dynamic)}, and the alveolar pressure swing rose from ${f1(b.before.dp)} to ${f1(b.after.dp)} cmH2O.`,
