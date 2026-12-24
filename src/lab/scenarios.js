@@ -41,7 +41,7 @@ export const SCENARIOS = [
     explain: ([a, b]) => [
       `In patient A, sustained pressure recruited units that open slowly or need high pressures. The release ended before most of them could close. The fraction of lung open at end expiration rose from ${pct(a.before.openEE)} to ${pct(a.after.openEE)}. Despite a release volume of ${f1(a.after.vtkg)} mL/kg, tidal strain changed little, from ${f2(a.before.dynamic)} on volume control to ${f2(a.after.dynamic)} on APRV.`,
       `In patient B, the fraction open at end expiration rose only from ${pct(b.before.openEE)} to ${pct(b.after.openEE)}, and most of the airless lung stayed closed. During volume control, the baby lung briefly reached ${pct(b.before.fill)} of its capacity at end inspiration. On APRV, P high held it near ${pct(b.after.fill)} of capacity for most of each cycle. Of the open lung, ${pct(b.after.over)} exceeded the strain limit.`,
-      `P low was 0 cmH2O, but each release ended before the lungs emptied. Alveolar pressure at the end of the release was still ${f1(a.after.pee)} cmH2O in patient A and ${f1(b.after.pee)} cmH2O in patient B. This auto-PEEP keeps lung open, and the set P low does not reveal it. With about ${Math.round(b.after.rr)} releases a minute, minute ventilation fell from ${f1(a.before.minute)} L/min to ${f1(a.after.minute)} L/min in patient A and ${f1(b.after.minute)} L/min in patient B, whose release volume was only ${f1(b.after.vtkg)} mL/kg.`
+      `P low was 0 cmH2O, but each release ended before the lungs emptied. Alveolar pressure at the end of the release was still ${f1(a.after.pee)} cmH2O in patient A and ${f1(b.after.pee)} cmH2O in patient B. This auto-PEEP keeps recruited units open, and the set P low does not show it. At about ${Math.round(b.after.rr)} releases a minute, minute ventilation fell from ${f1(a.before.minute)} L/min to ${f1(a.after.minute)} L/min in patient A and to ${f1(b.after.minute)} L/min in patient B. The release volume in patient B was only ${f1(b.after.vtkg)} mL/kg.`
     ]
   },
   {
@@ -50,18 +50,18 @@ export const SCENARIOS = [
     question: 'The release is extended until flow falls to 25% of its peak. What happens to tidal strain?', choices: ['It falls', 'It is unchanged', 'It more than doubles'], answer: 2,
     explain: ([a, b]) => [
       `Holding pressure adds static strain. Cyclic work is done on the lung during each release and reinflation. Lengthening the release raised tidal strain from ${f2(a.before.dynamic)} to ${f2(a.after.dynamic)} in patient A. In patient B, tidal strain rose from ${f2(b.before.dynamic)} to ${f2(b.after.dynamic)}, and the alveolar pressure swing rose from ${f1(b.before.dp)} to ${f1(b.after.dp)} cmH2O.`,
-      `P low is 0 cmH2O with both release times, so auto-PEEP is what keeps units open. In patient A, alveolar pressure at the end of the release fell from ${f1(a.before.pee)} to ${f1(a.after.pee)} cmH2O, and the fraction of lung that closed and reopened with each release rose from ${pct(a.before.cyclic)} to ${pct(a.after.cyclic)}.`,
+      `P low is 0 cmH2O with both release times, so auto-PEEP keeps the recruited units open. With the longer release, alveolar pressure at the end of the release fell from ${f1(a.before.pee)} to ${f1(a.after.pee)} cmH2O in patient A. That loss of auto-PEEP raised the fraction of lung that closed and reopened with each release from ${pct(a.before.cyclic)} to ${pct(a.after.cyclic)}.`,
       `Mechanical power, the work done per minute, rose from ${f1(a.before.power)} to ${f1(a.after.power)} J/min in patient A and from ${f1(b.before.power)} to ${f1(b.after.power)} J/min in patient B. Spontaneous breaths at P high, absent here, would add to it. In an experiment at one large total strain, all pigs ventilated with entirely tidal strain developed pulmonary edema, and none ventilated with mainly static strain did (Protti 2013).`
     ]
   },
   {
     id: 'aprv-wall', name: 'APRV: chest wall', patients: ['high', 'wall'], from: vc(10), to: aprv(), action: 'Change to APRV 28/0',
     setup: 'The lungs are identical. Patient B has a stiff chest wall and high pleural pressure. Both change from 6 mL/kg with PEEP 10 cmH2O to APRV with P high 28 cmH2O and P low 0 cmH2O.',
-    question: 'P high is the same in both patients. How does transpulmonary pressure at end inspiration in patient B compare with that in patient A?', choices: ['Higher', 'About the same', 'More than a third lower'], answer: 2,
+    question: 'P high is the same in both patients. At end inspiration, how does transpulmonary pressure in patient B compare with that in patient A?', choices: ['Higher', 'About the same', 'More than a third lower'], answer: 2,
     explain: ([a, b]) => [
-      `Transpulmonary pressure at the end of P high was ${f1(a.after.pl)} cmH2O in patient A and ${f1(b.after.pl)} cmH2O in patient B. Pleural pressure accounted for the rest of the 28 cmH2O: ${f1(a.after.ppl)} cmH2O in patient A and ${f1(b.after.ppl)} cmH2O in patient B.`,
+      `At end inspiration, transpulmonary pressure is the 28 cmH2O in the airway minus pleural pressure. In patient A, pleural pressure was ${f1(a.after.ppl)} cmH2O, leaving ${f1(a.after.pl)} cmH2O across the lung. In patient B, pleural pressure was ${f1(b.after.ppl)} cmH2O, leaving only ${f1(b.after.pl)} cmH2O across the lung.`,
       `The lower transpulmonary pressure opened less lung. The fraction open at end expiration rose from ${pct(a.before.openEE)} to ${pct(a.after.openEE)} in patient A and from ${pct(b.before.openEE)} to ${pct(b.after.openEE)} in patient B.`,
-      'A given P high can therefore produce high lung stress in one patient and too little pressure to recruit in another. Kenny (2018) makes this argument for pulmonary and extrapulmonary ARDS, in which the lung and the chest wall contribute differently to respiratory system elastance.'
+      'The same P high can produce high lung stress in one patient and too little pressure to recruit in another. Kenny (2018) argues that lung stress at a given P high is higher in pulmonary than in extrapulmonary ARDS, because the lung accounts for more of the elastance of the respiratory system.'
     ]
   },
   {
