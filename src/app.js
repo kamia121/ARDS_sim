@@ -46,15 +46,15 @@ const unifiedOptions=Object.entries(UNIFIED_LESSONS).map(([key,l])=>`<option val
 const airflowOptions='<option value="flow-resistance">Resistance: pressure cost and emptying</option><option value="flow-rate">Rate: shorter expiration</option>';
 Object.assign(METRIC_HELP,{
  uEnd:'Total gas in the lung at the end of the final expiration. It includes the gas held at the set PEEP and any extra gas that has not finished leaving.',
- uRest:'The volume the lung would settle at for the set PEEP if every region kept its end-of-breath opening and no air were moving. This gas is held by PEEP, not trapped. It is a model reference, not a measurement, and it ignores later opening or closing.',
- uResidual:'End gas minus the PEEP-held reference. Positive: extra gas has not finished leaving. Near zero: total gas matches the reference, but individual regions may still differ. Negative means gas is below the current reference; redistribution or continued opening can change that comparison. It is not a measured auto-PEEP.',
+ uRest:'The volume the lung would settle at for the set PEEP if every region kept its end-expiratory opening and no air were moving. This gas is held by PEEP, not trapped. It is a model reference, not a measurement, and it ignores later opening or closing.',
+ uResidual:'End-expiratory gas volume minus the resting gas volume at PEEP. The resting volume assumes that each region retains its current open fraction and that airflow has stopped. A positive difference indicates gas remaining above that reference. A difference near zero means the total volumes are similar, although individual regions may still be above or below their own reference volumes. A negative difference means the lung contains less gas than the current reference volume, and gas redistribution or continued opening can change the difference. This calculation does not measure auto-PEEP.',
  uPositive:'Adds only the regions that are above their own PEEP-held reference. It is larger than the whole-lung difference when some regions are below theirs.',
- uRemaining:'Modelled pressure inside each region’s airspace minus the between-breath airway pressure at the end of expiration. It is a model value, not a measured auto-PEEP.',
- uExhaled:'Gas that left the lung between the end of inspiration and the end of expiration.',
+ uRemaining:'Modelled pressure inside each region’s airspace minus the between-breath airway pressure at end expiration. It is a model value, not a measured auto-PEEP.',
+ uExhaled:'Gas that left the lung between end inspiration and end expiration.',
  openEnd:'The tissue-weighted share of open tissue after the final expiration.'
 });
-const UNIFIED_PHASE={'Before inspiration':'Start of the last recorded breath. Some gas may remain from earlier breaths. Whether a region opens depends on the pressure across it.','Inspiration':'Flow carries gas in through resistance. Dots grow as regions open, expand, or both.','End inspiration':'The last moment of inspiration. Airway pressure includes resistance. No pause is simulated, so there is no plateau.','Start expiration':'Airway pressure drops to PEEP at once. Gas volume does not jump; it falls only as air leaves through the airways.','Expiration':'Blue rings mark regions whose airspace pressure is at least 1 cmH2O above the airway level. Gas can stay at PEEP without being trapped.','End expiration':'End of this recorded breath. Compare end gas with the volume held at PEEP; a positive difference indicates extra gas above that reference in this model.'};
-const UNIFIED_ELI5='Picture air pockets joined to straws. Air in makes dots grow; air out makes them shrink. A big lung can stay big for two different reasons. Some air is simply held at the PEEP you set, so it is meant to stay. Other air has not finished leaving because the straws take time. A pocket can also open or close while this happens. A blue ring while breathing out means that pocket’s inside pressure is still at least 1 cmH2O above the between-breath airway pressure. Blue is not a diagnosis, and red marks an assumed expansion level, not injury.';
+const UNIFIED_PHASE={'Before inspiration':'Start of the last recorded breath. Some gas may remain from earlier breaths. Whether a region opens depends on the pressure across it.','Inspiration':'Flow carries gas in through resistance. Dots grow as regions open, expand, or both.','End inspiration':'The last moment of inspiration. Airway pressure includes resistance. No pause is simulated, so there is no plateau.','Start expiration':'Airway pressure drops to PEEP at once. Gas volume does not jump; it falls only as air leaves through the airways.','Expiration':'Blue rings mark regions whose airspace pressure is at least 1 cmH2O above the airway level. Gas can stay at PEEP without being trapped.','End expiration':'End expiration of this recorded breath. Compare end gas with the volume held at PEEP; a positive difference indicates extra gas above that reference in this model.'};
+const UNIFIED_ELI5='Each dot represents a lung region. Its area increases as air enters and decreases as air leaves. The amount of open tissue can also change during the breath. At end expiration, a region may still contain considerable gas for two reasons. Some gas would remain at the set PEEP even after flow stopped. Additional gas may remain because the region has not finished emptying. During expiration, a blue ring means regional alveolar pressure is at least 1 cmH2O above PEEP. The ring is a model display cue and has no diagnostic meaning. Red indicates an assumed degree of expansion. It does not indicate tissue injury.';
 const labelFor=(frame,index,trajectory)=>{const name=frameLabel(frame,index,trajectory);return trajectory.kind===UNIFIED_KIND&&name==='Pressure release'?'Start expiration':name;};
 const colors={};
 function refreshColors(){const css=getComputedStyle(document.documentElement);for(const [key,token] of Object.entries({a:'--mon-current',b:'--mon-snap',seriesA:'--a',seriesB:'--b',open:'--open',cyclic:'--cyclic',over:'--over',closed:'--closed',surface:'--surface-2',grid:'--mon-grid',cardGrid:'--grid-fine',axis:'--mon-axis',monFlag:'--mon-flag',monBg:'--mon-bg',monText:'--mon-text',ink:'--ink',ring:'--ring-air'}))colors[key]=css.getPropertyValue(token).trim();}
@@ -67,7 +67,7 @@ function restoreExperiment(s={}){const e=s.experiment||{};$('pressure-drive').va
 function updateExperimentViews(){
  const external=$('pressure-drive').value==='external';$('chest-load-value').textContent=$('chest-load').value;
  $('peep-label').textContent=external?'Negative pressure at expiration':'PEEP';
- $('peep-help').textContent=external?'Magnitude of continuous negative external pressure; airway remains at zero.':'Positive end-expiratory pressure: airway pressure remaining between breaths.';
+ $('peep-help').textContent=external?'Magnitude of continuous negative external pressure; airway remains at zero.':'Positive end-expiratory pressure: the pressure maintained at the airway opening at end expiration.';
  $('sweep').disabled=external||isAirflow()||isUnified();
  $('experiment-scope').textContent=isUnified()?(external?'Pressure outside the chest falls while the airway stays at zero. The model’s pressure across each region is unchanged; the airway and pleural numbers shift. Effects on the circulation are not included.':'Chest load raises the pressure around the lung; it is a pressure change, not kilograms. Prone changes how that surrounding pressure varies from front to back. Changing these starts fresh lungs.'):isAirflow()?'This airflow view holds the open tissue fixed. Use the recruitment view to change how pressure is applied, body position, or chest load.':external?'This model can fill the lung by lowering pressure outside the chest. The same pressure difference gives the same expansion. Effects on the circulation are not included.':'Chest load raises the pressure around the lung; it is a pressure change, not kilograms. Prone changes how that surrounding pressure varies from front to back.';
  for(const k of ['pressure-drive','posture','chest-load'])$(k).disabled=isAirflow();
@@ -136,14 +136,14 @@ function updateUnifiedMetrics(k,result){
   box.replaceChildren(
     metric('Delivered / requested',`${fmt(m.vtDelivered)} / ${fmt(result.targetVT)}`,'mL',false,'delivery',delta('vtDelivered',1,'mL')),
     metric(external?'Peak effective drive':'Peak airway pressure',fmt(external?result.conditions.maxDrivePressure:m.ppeak,1),'cmH2O',false,'ppeak',delta(external?'maxPressure':'ppeak',1,'cmH2O')),
-    metric('Gas at end of breath',fmt(m.endVolume/1000,2),'L',false,'uEnd',delta('endVolume',.001,'L')),
+    metric('Gas at end expiration',fmt(m.endVolume/1000,2),'L',false,'uEnd',delta('endVolume',.001,'L')),
     metric('Held at PEEP (reference)',fmt(m.restingPEEPVolume/1000,2),'L',true,'uRest',delta('restingPEEPVolume',.001,'L')),
     metric('Extra gas vs PEEP reference',fmt(m.dynamicResidual,1),'mL',true,'uResidual',delta('dynamicResidual',1,'mL')),
     metric('Open tissue at end',pct(m.openEnd),'',true,'openEnd',delta('openEnd',100,'pp'))
   );
   let pressure=patient.querySelector('.pressure-summary');if(!pressure){pressure=document.createElement('p');pressure.className='pressure-summary';patient.append(pressure);}
   const meanPL=m.meanAlveolarEI-m.meanPleuralEI;
-  pressure.textContent=`Mean pleural pressure ${fmt(m.meanPleuralEE,1)} at the start → ${fmt(m.meanPleuralEI,1)} cmH2O at the end of inspiration. Mean alveolar pressure at the end of inspiration ${fmt(m.meanAlveolarEI,1)}, so the average pressure across lung tissue is ${fmt(m.meanAlveolarEI,1)} − ${fmt(m.meanPleuralEI,1)} = ${fmt(meanPL,1)} cmH2O. That is not the airway pressure minus pleural pressure, which also includes the push against flow resistance. Unfinished emptying compares end gas with the volume held at PEEP; opening could still change afterwards.`;
+  pressure.textContent=`Mean pleural pressure ${fmt(m.meanPleuralEE,1)} at the start → ${fmt(m.meanPleuralEI,1)} cmH2O at end inspiration. Mean alveolar pressure at end inspiration ${fmt(m.meanAlveolarEI,1)}, so the average pressure across lung tissue is ${fmt(m.meanAlveolarEI,1)} − ${fmt(m.meanPleuralEI,1)} = ${fmt(meanPL,1)} cmH2O. That is not the airway pressure minus pleural pressure, which also includes the push against flow resistance. Unfinished emptying compares end gas with the volume held at PEEP; opening could still change afterwards.`;
   let help=patient.querySelector('.metric-description');if(!help){help=document.createElement('div');help.className='metric-description';help.setAttribute('aria-live','polite');patient.append(help);}help.textContent='';
   let advanced=patient.querySelector('.advanced-metrics');if(!advanced){advanced=document.createElement('details');advanced.className='advanced-metrics';advanced.innerHTML='<summary>Additional model measures</summary><div class="metrics"></div>';patient.append(advanced);}
   advanced.querySelector('.metrics').replaceChildren(
@@ -162,7 +162,7 @@ function updateUnifiedMetrics(k,result){
   const delivery=$('delivery-'+k);delivery.className='delivery'+(m.limited?' limited':'');delivery.textContent=notes[0]||'';
   if(m.limited)delivery.setAttribute('role','alert');else delivery.removeAttribute('role');
   const cues=[];
-  if(!m.converged)cues.push(`Not yet repeating: this breath ended ${fmt(m.periodicResidual,1)} mL (summed over regions) and ${fmt(m.periodicResidualOpen*100,2)} points of open fraction away from where it began. Treat end-of-breath values as a snapshot of breath ${result.breaths}.`);
+  if(!m.converged)cues.push(`Not yet repeating: this breath ended ${fmt(m.periodicResidual,1)} mL (summed over regions) and ${fmt(m.periodicResidualOpen*100,2)} points of open fraction away from where it began. Treat end-expiratory values as a snapshot of breath ${result.breaths}.`);
   if(n.uniquenessUnresolved>0)cues.push('Numerical limit: an inflow root-uniqueness check remained unresolved after the maximum refinement. Treat this parameter combination as a model limitation.');
   if(n.kneeReached)cues.push('Some regions reached the stretch-law knee, where the pressure–volume curve is continued linearly.');
   if(n.floorSteps>0)cues.push('Requested flow would have pulled pressure below PEEP in some steps; pressure was held at PEEP instead.');
@@ -268,15 +268,15 @@ function updateUnitDetail(k,result){
   const current=currentFrames[k==='a'?0:1];
   const local=current&&result?framePleural(current,getPleuralField(result)):null;
   const pressureDetail=u&&local?` Current regional pleural pressure ${fmt(local.pplAt(u.dep),1)} cmH2O; ${result.trajectory.kind==='frozen-aeration-airflow'?'airway − pleural (includes resistance)':'regional lung-distending pressure'} ${fmt(current.pressure-local.pplAt(u.dep),1)} cmH2O.`:'';
-  const text=u?`Region ${u.id}: open ${pct(u.openEE)} before inspiration / ${pct(u.openEI)} at end inspiration. At the end of the breath in, the open part is ${fmt(u.strainEI,2)}× its reference size. Opening starts gradually above ${fmt(u.popen,1)}; closing starts below ${fmt(u.pclose,1)} cmH2O pressure across this region.`:'Select a lung unit on the map or enter its number to inspect the current result.';
+  const text=u?`Region ${u.id}: open ${pct(u.openEE)} before inspiration / ${pct(u.openEI)} at end inspiration. At end inspiration, the open part is ${fmt(u.strainEI,2)}× its reference size. Opening starts gradually above ${fmt(u.popen,1)}; closing starts below ${fmt(u.pclose,1)} cmH2O pressure across this region.`:'Select a lung unit on the map or enter its number to inspect the current result.';
   if(u&&isUnifiedKind(result)){
     const i=u.id,q=current?.unitFlow?.[i],palv=current?.unitAlveolar?.[i],ppl=local?local.pplAt(u.dep):null,pl=Number.isFinite(palv)&&Number.isFinite(ppl)?palv-ppl:null,ratio=current?.unitRatio?.[i],above=current&&Number.isFinite(palv)?palv-current.pressure:null;
     const where=pl===null?'':pl>u.popen?'above its opening threshold, so it tends to open':pl<u.pclose?'below its closing threshold, so it tends to close':'between its closing and opening thresholds, so its opening changes little';
-    let detail=`Region ${u.id}: open ${pct(u.openEE)} before inspiration / ${pct(u.openEI)} at end inspiration; at the end of inspiration the open part is ${fmt(u.strainEI,2)}× its reference size. Opening starts gradually above ${fmt(u.popen,1)} and closing starts below ${fmt(u.pclose,1)} cmH2O of pressure across this region.`;
+    let detail=`Region ${u.id}: open ${pct(u.openEE)} before inspiration / ${pct(u.openEI)} at end inspiration; at end inspiration the open part is ${fmt(u.strainEI,2)}× its reference size. Opening starts gradually above ${fmt(u.popen,1)} and closing starts below ${fmt(u.pclose,1)} cmH2O of pressure across this region.`;
     if(current)detail+=` Now: ${pct(current.unitOpen[i])} open, holding ${fmt(current.unitVolume[i],2)} mL; expansion ${fmt(ratio,2)}× reference; flow ${fmt(q,2)} mL/s (+ in, − out).`;
     if(pl!==null)detail+=` Pressure across this region = local alveolar ${fmt(palv,1)} − local pleural ${fmt(ppl,1)} = ${fmt(pl,1)} cmH2O, ${where}. Airway pressure is a different number: it also pays for flow resistance.`;
     if(above!==null&&(current.phase==='release'||current.phase==='expiration'))detail+=` Inside this region the pressure is ${fmt(above,1)} cmH2O above the airway level; a blue ring appears from 1 cmH2O.`;
-    detail+=` At the end of the breath it holds ${fmt(u.volumeEnd,2)} mL. At the set PEEP with its final opening it would settle at ${fmt(u.relaxedVolumeEnd,2)} mL: ${fmt(u.volumeEnd-u.relaxedVolumeEnd,2)} mL difference (positive means gas not yet out; negative can occur when gas moves between regions), with ${fmt(u.palvMinusPeep,1)} cmH2O left above the airway level.`;
+    detail+=` At end expiration it holds ${fmt(u.volumeEnd,2)} mL. At the set PEEP with its final opening it would settle at ${fmt(u.relaxedVolumeEnd,2)} mL: ${fmt(u.volumeEnd-u.relaxedVolumeEnd,2)} mL difference (positive means gas not yet out; negative can occur when gas moves between regions), with ${fmt(u.palvMinusPeep,1)} cmH2O left above the airway level.`;
     if($('unit-'+k).textContent!==detail)$('unit-'+k).textContent=detail;return;
   }
   if(u&&result.trajectory?.kind==='frozen-aeration-airflow'){const i=result.units.indexOf(u),q=current?.unitFlow?.[i],node=current?current.pressure-result.airflow.params.R0*current.flow:null,palv=Number.isFinite(node)&&u.active?node-u.resistance*q:null;const detail=`Region ${u.id}: flow ${fmt(q,2)} mL/s (+ in, − out); its own emptying-time estimate (RC) ${Number.isFinite(u.tauLocal)&&u.tauLocal<.001?'<0.001':fmt(u.tauLocal,3)} s; share of extra air released ${Number.isFinite(u.fractionEmptied)?pct(u.fractionEmptied):'--'}; pressure inside this airspace ${fmt(palv,1)} cmH2O. RC = resistance × compliance for this region alone; the shared airway and chest wall also affect emptying.${Number.isFinite(u.fractionEmptied)&&(u.fractionEmptied>1||u.fractionEmptied<0)?' Air can move between regions; this fraction compares with a resting reference, not with all the air inside.':''}`;$('unit-'+k).textContent=detail+pressureDetail;return;}
@@ -298,14 +298,14 @@ for(const [i,k] of ['a','b'].entries()){
 }
 const NS='http://www.w3.org/2000/svg';
 function svgEl(tag,attrs={},text){const e=document.createElementNS(NS,tag);Object.entries(attrs).forEach(([k,v])=>e.setAttribute(k,String(v)));if(text!=null)e.textContent=text;return e;}
-function baseChart(svg,xDomain,yDomain,xLabel,yLabel){
+function baseChart(svg,xDomain,yDomain,xLabel,yLabel,yDigits=yDomain[1]<=1?1:0){
   const w=svg.clientWidth||500,h=260,left=58,right=15,top=24,bottom=50;
   svg.setAttribute('viewBox',`0 0 ${w} ${h}`);svg.replaceChildren();
   const x=v=>left+(v-xDomain[0])/(xDomain[1]-xDomain[0])*(w-left-right),y=v=>h-bottom-(v-yDomain[0])/(yDomain[1]-yDomain[0])*(h-top-bottom);
   for(let i=0;i<=4;i++){
     const v=yDomain[0]+i*(yDomain[1]-yDomain[0])/4;
     svg.append(svgEl('line',{x1:left,y1:y(v),x2:w-right,y2:y(v),stroke:colors.grid,'stroke-width':.6}));
-    svg.append(svgEl('text',{x:left-8,y:y(v)+4,'text-anchor':'end'},fmt(v,yDomain[1]<=1?1:0)));
+    svg.append(svgEl('text',{x:left-8,y:y(v)+4,'text-anchor':'end'},fmt(v,yDigits)));
   }
   for(let i=0;i<=4;i++){
     const v=xDomain[0]+i*(xDomain[1]-xDomain[0])/4;
@@ -323,13 +323,13 @@ function line(svg,points,scales,color,dash='',opacity=1){
 function drawPV(){
   const svg=$('pv-chart');if(!lastResults)return;
   const external=lastResults[0].conditions?.drive==='external';
-  if(external)$('pv-caption').textContent='Tank mode: the vertical axis shows effective airway-minus-external pressure drive. Airway pressure itself remains zero; live numbers show the negative body and pleural pressures.';
+  if(external)$('pv-caption').textContent='Tank mode: the horizontal axis shows effective airway-minus-external pressure drive. Airway pressure itself remains zero; live numbers show the negative body and pleural pressures.';
   const plotPressure=p=>external?(p.transresp??p.pressure):p.pressure;
   const points=lastResults.flatMap(r=>r.pv).map(p=>({...p,pressure:plotPressure(p)})).filter(p=>Number.isFinite(p.volume)&&Number.isFinite(p.pressure));
-  const xmin=Math.max(0,Math.floor(Math.min(...points.map(p=>p.volume))/250)*.25-.1),xmax=Math.ceil(Math.max(...points.map(p=>p.volume))/250)*.25+.1;
-  const ymax=Math.max(30,Math.ceil(Math.max(...points.map(p=>p.pressure))/5)*5+5);
-  const s=baseChart(svg,[xmin,xmax],[0,ymax],'Total gas volume (L)',external?'Transrespiratory drive (cmH2O)':'Airway pressure (cmH2O)');window.ardsPVScales={...s,external};
-  lastResults.forEach((r,i)=>{const t=r.trajectory;if(t){const a=t.frames[t.eiIndex],b=t.frames[t.releaseIndex];line(svg,[{x:a.volume/1000,y:external?a.transrespPressure:a.pressure},{x:b.volume/1000,y:external?b.transrespPressure:b.pressure}],s,i?colors.b:colors.a,'3 4',.65);}for(const phase of ['inflation','deflation'])line(svg,r.pv.filter(p=>p.phase===phase).map(p=>({x:p.volume/1000,y:plotPressure(p)})),s,i?colors.b:colors.a);});
+  const vmin=Math.max(0,Math.floor(Math.min(...points.map(p=>p.volume))/250)*.25-.1),vmax=Math.ceil(Math.max(...points.map(p=>p.volume))/250)*.25+.1;
+  const pmax=Math.max(40,Math.ceil(Math.max(...points.map(p=>p.pressure))/20)*20);
+  const s=baseChart(svg,[0,pmax],[vmin,vmax],external?'Transrespiratory drive (cmH2O)':'Airway pressure (cmH2O)','Total gas volume (L)',2);window.ardsPVScales={...s,external};
+  lastResults.forEach((r,i)=>{const t=r.trajectory;if(t){const a=t.frames[t.eiIndex],b=t.frames[t.releaseIndex];line(svg,[{x:external?a.transrespPressure:a.pressure,y:a.volume/1000},{x:external?b.transrespPressure:b.pressure,y:b.volume/1000}],s,i?colors.b:colors.a,'3 4',.65);}for(const phase of ['inflation','deflation'])line(svg,r.pv.filter(p=>p.phase===phase).map(p=>({x:plotPressure(p),y:p.volume/1000})),s,i?colors.b:colors.a);});
 }
 function sweepSteps(){return lastSweep?[...lastSweep[0].ascending.map((_,i)=>({direction:'ascending',i})),...lastSweep[0].descending.map((_,i)=>({direction:'descending',i}))]:[];}
 function pauseSweep(announce=false){
@@ -416,7 +416,7 @@ worker.onmessage=({data})=>{
     const list=document.createElement('ul');for(const item of data.modelInfo.assumptions||[]){const li=document.createElement('li');li.textContent=item;list.append(li);} $('model-info').replaceChildren(list);
   }else if(data.type==='sweep'){
     if(data.id!==sweepId)return;pauseSweep();lastSweep=data.results;window.ardsSweep=lastSweep;sweepIndex=sweepSteps().length-1;drawSweep();$('sweep').disabled=false;$('sweep').textContent='Run PEEP sweep';
-    $('sweep-caption').textContent='Solid lines: tissue staying open before the next breath as PEEP rises. Dashed: open tissue above the assumed stretch cutoff at the end of the breath in. Dotted paths repeat the comparison as PEEP falls. Rings mark the pressure limit; check delivered volume. Each point uses ten breaths; lines only connect calculated points.';startSweep();
+    $('sweep-caption').textContent='Solid lines: tissue staying open before the next breath as PEEP rises. Dashed: open tissue above the assumed stretch cutoff at end inspiration. Dotted paths repeat the comparison as PEEP falls. Rings mark the pressure limit; check delivered volume. Each point uses ten breaths; lines only connect calculated points.';startSweep();
   }else if(data.type==='benchmark-progress'){if(data.id===benchmarkId)$('benchmark-status').textContent=data.message;}
   else if(data.type==='benchmark'){
     if(data.id!==benchmarkId)return;deviceResults=data.results;window.ardsBenchmark=deviceResults;$('benchmark-rows').replaceChildren();
@@ -561,7 +561,7 @@ function renderFrame(announce=false){
   if(displayFrames&&displayKind!=='loop'){$('breath-phase').textContent=`Expiration transition (visual) · ${fmt(replayTime,2)} / ${fmt(trajectory.cycle,2)} s`;$('phase-story').textContent='A smooth display blend joins two calculated moments. It is not a new airflow calculation.';}
   if(displayKind==='loop'){const first=trajectory.frames[0],last=trajectory.frames.at(-1);$('breath-phase').textContent='Replay transition (visual)';$('phase-story').textContent=`Same recorded breath: end-to-start difference ${fmt(last.volume-first.volume,1)} mL and ${fmt((last.open-first.open)*100,2)} percentage points of aeration.`;}
   if(announce)$('breath-announce').textContent=$('breath-phase').textContent;
-  if(window.ardsPVScales){const scales=window.ardsPVScales;document.querySelectorAll('#pv-chart .breath-cursor').forEach(e=>e.remove());currentFrames.forEach((frame,i)=>{if(frame)$('pv-chart').append(svgEl('circle',{class:'breath-cursor',cx:scales.x(frame.volume/1000),cy:scales.y(scales.external?frame.transrespPressure:frame.pressure),r:4,fill:i?colors.b:colors.a,stroke:colors.monText,'stroke-width':1}));});}
+  if(window.ardsPVScales){const scales=window.ardsPVScales;document.querySelectorAll('#pv-chart .breath-cursor').forEach(e=>e.remove());currentFrames.forEach((frame,i)=>{if(frame)$('pv-chart').append(svgEl('circle',{class:'breath-cursor',cx:scales.x(scales.external?frame.transrespPressure:frame.pressure),cy:scales.y(frame.volume/1000),r:4,fill:i?colors.b:colors.a,stroke:colors.monText,'stroke-width':1}));});}
 }
 function tickPlayback(now){
   if(!playing||document.hidden||$('explore').hidden||reducedMotion.matches){pausePlayback();return;}
@@ -610,7 +610,7 @@ function updateModeViews(){
   for(const [id,lo,hi] of [['vt',unified?1:4,unified?14:8],['rr',unified?8:12,unified?40:30]]){$(id).min=lo;$(id).max=hi;}
   $('guided-mode').disabled=flow;$('release-breath').textContent=flow||unified?'Exp start':'Release';previousMode=$('mechanics-mode').value;
   renderLegend();renderMapHelp();refreshEli5();
-  $('pv-caption').textContent=unified?'The cursor follows the breath. At the start of expiration the airway pressure drops at once (dashed) while gas volume stays put; volume falls only as flow carries air out. No pause is simulated, so no plateau pressure or compliance is shown.':flow?'When the breath in stops, pressure drops first. The gas volume then falls as air works its way out through the airways.':'The cursor follows the breath. A steeper rise means more pressure for the same added air. This recruitment view calculates an instant gas release; the smooth shrinking is visual.';
+  $('pv-caption').textContent=unified?'The cursor follows the breath. At the start of expiration the airway pressure drops at once (dashed) while gas volume stays put; volume falls only as flow carries air out. No pause is simulated, so no plateau pressure or compliance is shown.':flow?'When the breath in stops, pressure drops first. The gas volume then falls as air works its way out through the airways.':'The cursor follows the breath. A steeper path means more volume per unit of pressure. This recruitment view calculates an instant gas release; the smooth shrinking is visual.';
 }
 $('mechanics-mode').addEventListener('change',()=>{
   viewBookmark=false;pausePlayback();invalidateComparison(true);lastResults=null;currentFrames=[];$('play-breath').disabled=true;$('breath-frame').disabled=true;
@@ -632,8 +632,17 @@ function renderUnifiedTeaching(){
   const pieces=[];for(const key of ['peep','vt','rr'])if(baseline[0].settings[key]!==lastResults[0].settings[key])pieces.push(`${key.toUpperCase()} ${baseline[0].settings[key]} → ${lastResults[0].settings[key]}`);
   if(!predictionPending)$('prediction-feedback').textContent=pieces.length?pieces.join('; ')+(pieces.length>1?'. Multiple controls changed.':'.'):'No setting change from the baseline.';
   $('adjustment-explanation').textContent='Opening, expansion and flow are calculated together with continuous gas volume. Compare gas held at PEEP with extra gas that has not finished leaving, and check whether the requested breath was delivered.';
-  lastResults.forEach((r,i)=>{const b=baseline[i].metrics,m=r.metrics,article=document.createElement('article'),h=document.createElement('h3'),p=document.createElement('p');h.textContent='Patient '+(i?'B':'A');
-    p.textContent=`End-of-breath gas ${fmt(b.endVolume/1000,2)} → ${fmt(m.endVolume/1000,2)} L; held at PEEP (reference) ${fmt(b.restingPEEPVolume/1000,2)} → ${fmt(m.restingPEEPVolume/1000,2)} L; difference ${fmt(b.dynamicResidual,1)} → ${fmt(m.dynamicResidual,1)} mL. Open tissue at the end ${pct(b.openEnd)} → ${pct(m.openEnd)}; high-stretch share ${pct(b.over)} → ${pct(m.over)}; delivered ${fmt(b.vtDelivered)} → ${fmt(m.vtDelivered)} mL; peak airway pressure ${fmt(b.ppeak,1)} → ${fmt(m.ppeak,1)} cmH2O.`;article.append(h,p);$('comparison-explanation').append(article);});
+  lastResults.forEach((r,i)=>{const b=baseline[i].metrics,m=r.metrics,article=document.createElement('article'),h=document.createElement('h3'),table=document.createElement('table');h.textContent='Patient '+(i?'B':'A');
+    const row=(cells,tag='td')=>{const tr=document.createElement('tr');cells.forEach((text,j)=>{const cell=document.createElement(j&&tag==='td'?'td':'th');cell.textContent=text;tr.append(cell);});table.append(tr);};
+    row(['Measurement','Baseline','After the change'],'th');
+    row(['Delivered tidal volume (mL)',fmt(b.vtDelivered),fmt(m.vtDelivered)]);
+    row(['Peak airway pressure (cmH2O)',fmt(b.ppeak,1),fmt(m.ppeak,1)]);
+    row(['Open tissue at end expiration',pct(b.openEnd),pct(m.openEnd)]);
+    row(['High-stretch tissue at end inspiration',pct(b.over),pct(m.over)]);
+    row(['End-expiratory gas volume (L)',fmt(b.endVolume/1000,2),fmt(m.endVolume/1000,2)]);
+    row(['Resting gas volume at PEEP (L)',fmt(b.restingPEEPVolume/1000,2),fmt(m.restingPEEPVolume/1000,2)]);
+    row(['Gas volume above or below the resting reference (mL)',fmt(b.dynamicResidual,1),fmt(m.dynamicResidual,1)]);
+    article.append(h,table);$('comparison-explanation').append(article);});
 }
 function renderAirflowTeaching(){
   const pieces=[];for(const key of ['peep','vt','rr'])if(baseline[0].settings[key]!==lastResults[0].settings[key])pieces.push(`${key.toUpperCase()} ${baseline[0].settings[key]} → ${lastResults[0].settings[key]}`);

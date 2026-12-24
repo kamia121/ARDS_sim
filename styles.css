@@ -111,3 +111,4 @@ main{max-width:1440px}.intro{padding:18px 0 12px}.intro h1{margin-bottom:6px;fon
 .map-live-strip.unified-strip{grid-template-columns:repeat(3,minmax(0,1fr))}
 @media(max-width:800px){body:has(.unified-controls[open]:not([hidden])) .breath-panel :is(.legend,.stretch-scope,#replay-note){display:none}}
 @media(max-width:800px){.unified-controls[open],body:has(#unified-advanced:not([hidden])) #pressure-experiments[open]{max-height:120px}.unified-controls[open]>summary{position:sticky;top:0;background:var(--panel);z-index:1}body:has(#unified-advanced:not([hidden])):has(#pressure-experiments[open]) .breath-panel :is(.legend,.stretch-scope,#replay-note){display:none}}
+.comparison-explanation th,.comparison-explanation td{padding:4px 6px;font-size:12px}

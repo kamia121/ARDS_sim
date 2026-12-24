@@ -5,7 +5,7 @@ import {chromium} from 'playwright';
 const server=spawn(process.execPath,['scripts/serve.mjs'],{stdio:['ignore','pipe','inherit']});await once(server.stdout,'data');
 const browser=await chromium.launch({headless:true});
 try{
- const page=await browser.newPage({viewport:{width:1280,height:900}}),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto('http://127.0.0.1:5173');await page.waitForFunction(()=>window.ardsResults?.[0].trajectory);
+ const page=await browser.newPage({viewport:{width:1280,height:900}}),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto('http://127.0.0.1:5173/workbench.html');await page.waitForFunction(()=>window.ardsResults?.[0].trajectory);
  const original=await page.evaluate(()=>({results:JSON.stringify(window.ardsResults),renders:window.ardsRenderCounter,feedback:document.getElementById('prediction-feedback').textContent}));
  assert.equal(await page.locator('#eli5-toggle').getAttribute('aria-expanded'),'false');await page.locator('#map-a').scrollIntoViewIfNeeded();const scroll=await page.evaluate(()=>scrollY);
  await page.locator('#eli5-toggle').click();assert.equal(await page.locator('#eli5-panel').isVisible(),true);assert.match(await page.locator('#eli5-text').textContent(),/Opening more pockets is different/);
@@ -21,7 +21,7 @@ try{
  await page.locator('#learner-level').selectOption('fellow');assert.equal(await numbers.evaluate(e=>e.open),true,'learner level does not hide or force-close math');
  await page.locator('#map-help').evaluate(e=>e.open=false);await page.locator('#eli5-toggle').click();await page.locator('#mechanics-mode').selectOption('airflow');await page.waitForFunction(()=>window.ardsResults?.[0].trajectory.kind==='frozen-aeration-airflow');
  assert.equal(await page.locator('#eli5-panel').isVisible(),true);assert.match(await page.locator('#eli5-text').textContent(),/connected to straws/);await page.locator('#eli5-close').click();
- await page.locator('#map-help').evaluate(e=>e.open=true);assert.match(await page.locator('#map-help').textContent(),/earlier breath/);assert.match(await page.locator('#map-help').textContent(),/No ring can still mean/);
+ await page.locator('#map-help').evaluate(e=>e.open=true);assert.match(await page.locator('#map-help').textContent(),/earlier breath/);assert.match(await page.locator('#map-help').textContent(),/absence of a ring|no ring|without a ring/i);
  await page.locator('#map-help > .numbers-explainer').evaluate(e=>e.open=true);const empty=page.locator('#map-help .number-topic').filter({hasText:'The released percentage and the blue ring'});await empty.evaluate(e=>e.open=true);assert.match(await empty.textContent(),/85% released/);assert.match(await empty.textContent(),/7\.5%/);
  const rc=page.locator('#map-help .number-topic').filter({hasText:'A simpler example: one isolated region'});await rc.evaluate(e=>e.open=true);assert.match(await rc.textContent(),/14%/);assert.match(await rc.textContent(),/37%/);assert.match(await rc.textContent(),/26%/);
  await page.locator('#patient-a button[aria-label="Explain Extra air released"]').click();assert.match(await page.locator('#patient-a .metric-description').textContent(),/Illustrative numbers/);assert.equal(await page.locator('#patient-a .metric-description details').evaluate(e=>e.open),false);

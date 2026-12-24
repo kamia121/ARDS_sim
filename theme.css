@@ -143,3 +143,7 @@
   background: var(--paper);
   font-size: 17px;
 }
+
+/* Link from the workbench back to the lung simulator. */
+.mast-link { color: var(--muted); text-decoration: none; margin-right: auto; }
+.mast-link:hover { color: var(--ink); }

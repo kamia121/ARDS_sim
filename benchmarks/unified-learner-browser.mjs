@@ -6,7 +6,7 @@ const server=spawn(process.execPath,['scripts/serve.mjs'],{stdio:['ignore','pipe
 const browser=await chromium.launch({headless:true});
 try{
  const page=await browser.newPage({viewport:{width:1280,height:900}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
- await page.goto('http://127.0.0.1:5173/?mode=unified');await page.waitForFunction(()=>window.ardsResults?.[0].trajectory?.kind==='unified-nonlinear-flow');
+ await page.goto('http://127.0.0.1:5173/workbench.html?mode=unified');await page.waitForFunction(()=>window.ardsResults?.[0].trajectory?.kind==='unified-nonlinear-flow');
  const counter=()=>page.evaluate(()=>window.ardsRenderCounter);
  const next=v=>page.waitForFunction(x=>window.ardsRenderCounter>x,v,{timeout:30000});
  const input=async(id,value)=>{await page.locator('#'+id).evaluate((e,v)=>{e.value=v;e.dispatchEvent(new Event(e.type==='range'?'input':'change',{bubbles:true}));},String(value));};

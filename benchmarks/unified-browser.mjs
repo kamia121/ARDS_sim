@@ -5,7 +5,7 @@ import {chromium} from 'playwright';
 const server=spawn(process.execPath,['scripts/serve.mjs'],{stdio:['ignore','pipe','inherit']});await once(server.stdout,'data');
 const browser=await chromium.launch({headless:true});
 try{
- const page=await browser.newPage({viewport:{width:1280,height:900}}),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto('http://127.0.0.1:5173/?mode=unified');
+ const page=await browser.newPage({viewport:{width:1280,height:900}}),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto('http://127.0.0.1:5173/workbench.html?mode=unified');
  await page.waitForFunction(()=>window.ardsResults?.[0].trajectory?.kind==='unified-nonlinear-flow',{},{timeout:120000});
  assert.equal(await page.locator('#mechanics-mode').inputValue(),'unified');
  const first=await page.evaluate(()=>window.ardsResults.map(r=>({metrics:r.metrics,trajectory:r.trajectory})));

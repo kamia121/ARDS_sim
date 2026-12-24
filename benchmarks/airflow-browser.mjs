@@ -8,7 +8,7 @@ if(server)await once(server.stdout,'data');
 const browser=await chromium.launch({headless:true});
 try{
  const page=await browser.newPage({viewport:{width:1280,height:900}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
- await page.goto('http://127.0.0.1:5173');await page.waitForFunction(()=>window.ardsResults?.[0].trajectory);
+ await page.goto('http://127.0.0.1:5173/workbench.html');await page.waitForFunction(()=>window.ardsResults?.[0].trajectory);
  const original=await page.evaluate(()=>window.ardsResults.map(r=>r.metrics));
  await page.locator('#mechanics-mode').selectOption('airflow');await page.waitForFunction(()=>window.ardsResults?.[0].trajectory.kind==='frozen-aeration-airflow');
  assert.equal(await page.locator('#resistance-control').isVisible(),true);

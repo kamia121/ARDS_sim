@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Seeded regional ARDS mechanics explorer for education",
+  "description": "ARDS lung mechanics simulator for education",
   "license": "MIT",
   "engines": {
     "node": ">=22"
