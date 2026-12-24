@@ -56,12 +56,13 @@ test('APRV opens the recruitable lung, and in the other holds P high above the v
   near(a.after.dynamic, a.before.dynamic, .05, 'tidal strain'); assert.ok(a.after.minute < a.before.minute && b.after.minute < b.before.minute); near(a.after.rr, b.after.rr, .7, 'release rate');
   const s = new Sim(new Lung('low'), { mode: 'aprv' }); const r = s.run(3); assert.ok((r.period - r.tlow) / r.period > .85, 'most of the cycle at P high'); near(r.tlow, .33, .1, 'release about a third of a second');
 });
-test('a longer release about doubles tidal strain and adds cyclic collapse', () => {
-  const [a, b] = run('release'); for (const p of [a, b]) { const k = p.after.dynamic / p.before.dynamic; assert.ok(k > 1.8 && k < 2.8, `ratio ${k}`); assert.ok(p.after.power > p.before.power); } assert.ok(a.after.cyclic > a.before.cyclic + .05);
+test('a longer release more than doubles tidal strain and adds cyclic collapse', () => {
+  const [a, b] = run('release'); for (const p of [a, b]) { const k = p.after.dynamic / p.before.dynamic; assert.ok(k > 2 && k < 2.8, `ratio ${k}`); assert.ok(p.after.power > p.before.power); } assert.ok(a.after.cyclic > a.before.cyclic + .05);
 });
 test('a stiff chest wall raises plateau pressure and lowers transpulmonary pressure', () => { const [a, b] = run('wall'); assert.ok(b.after.pplat > a.after.pplat && b.after.pl < a.after.pl && b.after.openEE < a.after.openEE); near(b.after.pplat, 30, 1.5, 'plateau near 30'); });
 test('EIT misses lung that never aerates, and its crossing is higher in the recruitable lung', () => {
   const { high, low } = trials; assert.ok(low.collapse[0] < .02 && low.never > .5 && high.collapse[0] > .1 && high.crossing > low.crossing + 3);
   assert.ok(high.over.every((x, k) => high.peep[k] >= 20 || x >= high.truthOver[k] - .01), 'EIT overdistension precedes the strain limit');
 });
+test('patient B gives up more minute ventilation on APRV because its release volume is smaller', () => { const [a, b] = run('aprv'); assert.ok(b.after.vtkg < 6 && b.after.vtkg < a.after.vtkg - 1); near(a.before.minute, b.before.minute, .1, 'baseline minute ventilation'); });
 test('scenario text is complete', () => { for (const s of SCENARIOS) { assert.ok(s.choices[s.answer]); const text = s.explain(run(s.id), s.titrate ? [trials.high, trials.low] : null); assert.equal(text.length, 3); assert.ok(!/NaN|undefined/.test(text.join())); } });
