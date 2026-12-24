@@ -2,7 +2,8 @@
 import { Lung, Sim, PATIENTS, DEFAULT_VENT } from './engine.js';
 import { SCENARIOS } from './scenarios.js';
 import { Foam } from './foam.js';
-import { Strip, drawPV, drawTitration } from './charts.js';
+import { Strip, drawPV, drawTitration, drawRegions } from './charts.js';
+import { RegionalLung, REGIONS } from './regions.js';
 import { tidalImage, distribution, GRID } from './eit.js';
 import { initPlay } from './play.js';
 import { START, ventFor } from './cases.js';
@@ -57,13 +58,13 @@ const patients = NAMES.map((name, i) => {
   $('patients').append(root);
   const p = { name, root, title, stage, bar, seen: true, select, line, canvas, foam, values, vent: { ...DEFAULT_VENT }, kind: 'high', shown: -1,
     paw: new Strip(strip, { label: 'Airway and alveolar pressure', unit: 'cmH2O', min: 0, max: 30, colors: [COLORS[i], '#8e9389'] }), flow: new Strip(flow, { label: 'Flow', unit: 'L/s', min: -1, max: 1, colors: [COLORS[i]] }) };
-  select.onchange = () => { load(p, select.value, p.vent); leave(); refreshPanel(); };
+  select.onchange = () => { load(p, select.value, p.vent, 12, p.regional); leave(); refreshPanel(); };
   new IntersectionObserver(([e]) => { p.seen = e.isIntersecting; redraw = true; }).observe(stage);
   return p;
 });
 /** kind is the name of a patient, or a challenge case with its own lung and seed. */
-function load(p, kind, vent, breaths = 12) {
-  const own = typeof kind === 'object'; p.kind = kind; if (!own) p.select.value = kind; p.vent = { ...DEFAULT_VENT, ...vent }; p.sim = new Sim(own ? new Lung(kind.lung, kind.seed) : new Lung(kind, SEED), p.vent); p.sim.run(breaths, .02); p.base = p.sim.breath; p.settled = null; p.shown = -1; p.paw.clear(); p.flow.clear();
+function load(p, kind, vent, breaths = 12, regional = false) {
+  const own = typeof kind === 'object'; p.kind = kind; p.regional = regional; if (!own) p.select.value = kind; p.vent = { ...DEFAULT_VENT, ...vent }; p.sim = new Sim(own ? new Lung(kind.lung, kind.seed) : new (regional ? RegionalLung : Lung)(kind, SEED), p.vent); p.sim.run(breaths, .02); p.base = p.sim.breath; p.settled = null; p.shown = -1; p.paw.clear(); p.flow.clear();
   p.foam?.setLung(p.sim.lung); p.start = JSON.stringify(p.vent); describeVent(p); readouts(p);
 }
 function describeVent(p) {
@@ -113,7 +114,7 @@ const chips = SCENARIOS.map(s => el('button', { type: 'button', textContent: s.n
 
 function open(s) {
   scenario = s; applied = false; turn++; target = 'both'; press(chips, b => b.textContent === s.name);
-  s.patients.forEach((kind, i) => load(patients[i], kind, s.from)); showControls(); setSpeed(1);
+  s.patients.forEach((kind, i) => load(patients[i], kind, s.from, 12, s.regional)); $('t-regions').hidden = !s.regional; showControls(); setSpeed(1);
   $('aim').textContent = s.aim; $('setup').textContent = s.setup; $('question').textContent = s.question; $('watch').textContent = s.watch; $('answer').hidden = true; $('answer').replaceChildren();
   $('apply').textContent = s.action; $('apply').disabled = true;
   $('choices').replaceChildren(...s.choices.map((text, i) => el('button', { type: 'button', textContent: text, onclick: () => { s.guess = i; press([...$('choices').children], b => b.textContent === text); $('apply').disabled = false; } })));
@@ -132,7 +133,7 @@ async function apply() {
     const trials = s.titrate ? await Promise.all(s.patients.map(kind => once('titrate', kind))) : null; if (mine !== turn) return;
     // The EIT scenario moves each patient to the PEEP at which that patient's own curves cross.
     const to = trials ? trials.map(t => ({ ...s.to, peep: Math.round(t.crossing) })) : [s.to, s.to]; if (trials) { runTrials(); change(to); }
-    const result = await Promise.all(s.patients.map((kind, i) => ask({ type: 'settle', patients: [{ kind, seed: SEED, from: s.from, to: to[i] }] }).then(r => r[0]))); if (mine !== turn) return;
+    const result = await Promise.all(s.patients.map((kind, i) => ask({ type: 'settle', patients: [{ kind, seed: SEED, from: s.from, to: to[i], regional: s.regional }] }).then(r => r[0]))); if (mine !== turn) return;
     const [lead, ...more] = s.short(result, trials);
     $('answer').replaceChildren(el('p', { className: 'lead', textContent: lead }), ...more.map(textContent => el('p', { textContent })), el('details', {}, el('summary', { textContent: 'Numbers and mechanism, in more depth' }), ...s.explain(result, trials).map(textContent => el('p', { textContent }))));
     patients.forEach((p, i) => { p.settled = result[i]; }); if (!s.panel) tab('compare'); dirty = true;
@@ -143,12 +144,12 @@ $('again').onclick = () => open(scenario ?? SCENARIOS.find(s => `#${s.id}` === l
 
 /* ---------- measurement panels ---------- */
 let panel = 'pv';
-const tabs = ['pv', 'compare', 'eit', 'tests'];
+const tabs = ['pv', 'compare', 'regions', 'eit', 'tests'];
 function tab(name) {
   panel = name; for (const t of tabs) { const on = t === name; $(`t-${t}`).setAttribute('aria-selected', on); $(`t-${t}`).tabIndex = on ? 0 : -1; $(`p-${t}`).hidden = !on; }
   refreshPanel();
 }
-tabs.forEach((t, i) => { $(`t-${t}`).onclick = () => tab(t); $(`t-${t}`).onkeydown = e => { const d = { ArrowRight: 1, ArrowLeft: tabs.length - 1 }[e.key]; if (d) { const n = tabs[(i + d) % tabs.length]; tab(n); $(`t-${n}`).focus(); } }; });
+tabs.forEach((t, i) => { $(`t-${t}`).onclick = () => tab(t); $(`t-${t}`).onkeydown = e => { const d = { ArrowRight: 1, ArrowLeft: tabs.length - 1 }[e.key]; if (d) { let k = (i + d) % tabs.length; if ($(`t-${tabs[k]}`).hidden) k = (k + d) % tabs.length; const n = tabs[k]; tab(n); $(`t-${n}`).focus(); } }; });
 function refreshPanel() { dirty = true; if (panel === 'tests') showTests(); if (panel === 'eit') patients.forEach((p, i) => { if (eit[i].kind !== p.kind) { eit[i].trial = null; eit[i].kind = p.kind; showTrial(i); } }); }
 
 async function showTests() {
@@ -189,6 +190,16 @@ function drawEit() {
     const { truthCollapse, truthOver, ...seen } = t; drawTitration(e.chart, { ...seen, ...($('truth').checked ? { truthCollapse, truthOver } : {}), current: peep, title: 'Compliance lost at each PEEP' });
   });
 }
+const regions = patients.map((p, i) => { const chart = el('canvas', { className: 'chart' }), note = el('p'), root = el('div', { className: 'eit' }); chart.setAttribute('role', 'img'); root.style.setProperty('--p', COLORS[i]); root.append(el('h3', { textContent: `Patient ${p.name}` }), chart, note); $('regions').append(root); return { chart, note }; });
+/** Pressure in each region from just before the breath out until the next breath in. */
+function drawRelease() {
+  patients.forEach((p, i) => {
+    const s = p.sim, b = s.breath, { chart, note } = regions[i]; if (!b.trapped) return; const start = b.period - b.tlow, faint = b.openRegions.map(x => x < .05);
+    drawRegions(chart, { rows: s.lastTrace.filter(r => r[0] >= start - .15).map(([t, ...rest]) => [t - start, ...rest]), names: REGIONS, faint });
+    const words = REGIONS.map((name, r) => `${name.toLowerCase()} ${faint[r] ? 'almost no open lung' : b.trapped[r].toFixed(1)}`).join(', '); chart.setAttribute('aria-label', `Pressure left in each region of patient ${p.name}, cmH2O: ${words}`);
+    note.textContent = `Pressure left at the end of the breath out, in cmH2O: ${words}. An expiratory hold on the ventilator would show ${b.holdPee.toFixed(1)}.`;
+  });
+}
 function drawLoops() {
   const loops = [], limits = []; let yMax = 2, xMax = 40;
   patients.forEach((p, i) => { const s = p.sim, top = 3 * s.lastEI.v0 / 1000; loops.push({ points: s.lastLoop, color: COLORS[i], label: `Patient ${p.name}` }); limits.push({ points: [[0, top], [60, top]], color: COLORS[i], dash: [5, 4], label: `${p.name}: capacity of open lung` }); yMax = Math.max(yMax, top * 1.1); xMax = Math.max(xMax, Math.ceil(s.breath.pplat / 10 + .5) * 10); });
@@ -215,7 +226,7 @@ function frame(now) {
   requestAnimationFrame(frame); const dt = Math.min(.1, (now - last) / 1000); last = now; if ($('simulator').hidden) return;
   slow(now); if (playing) { hurry -= dt; const fast = hurry > 0; owed += dt * (fast ? 20 : speed); $('simulator').classList.toggle('rush', fast); const n = Math.floor(owed / .01); owed -= n * .01; for (const p of patients) { if (!shown(p)) continue; for (let k = 0; k < n; k++) { p.sim.tick(.01); p.paw.push(p.sim.t, [p.sim.paw, p.sim.lung.pa]); p.flow.push(p.sim.t, [p.sim.flow / 1000]); } readouts(p); } }
   if (playing || redraw || dirty) { for (const p of patients) { if (!shown(p)) continue; if (p.seen && !p.covered) p.foam?.draw(); p.paw.draw(); p.flow.draw(); } redraw = false; }
-  if (dirty) { dirty = false; if (view !== 'play') { if (panel === 'pv') drawLoops(); if (panel === 'eit') drawEit(); if (panel === 'compare') drawCompare(); } }
+  if (dirty) { dirty = false; if (view !== 'play') { if (panel === 'pv') drawLoops(); if (panel === 'eit') drawEit(); if (panel === 'regions') drawRelease(); if (panel === 'compare') drawCompare(); } }
 }
 
 /* ---------- page ---------- */
