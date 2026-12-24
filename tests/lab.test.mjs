@@ -65,4 +65,9 @@ test('EIT misses lung that never aerates, and its crossing is higher in the recr
   assert.ok(high.over.every((x, k) => high.peep[k] >= 20 || x >= high.truthOver[k] - .01), 'EIT overdistension precedes the strain limit');
 });
 test('patient B gives up more minute ventilation on APRV because its release volume is smaller', () => { const [a, b] = run('aprv'); assert.ok(b.after.vtkg < 6 && b.after.vtkg < a.after.vtkg - 1); near(a.before.minute, b.before.minute, .1, 'baseline minute ventilation'); });
+test('a short release leaves auto-PEEP that a long release removes', () => { const r = run('release'); for (const p of r) assert.ok(p.before.pee > 14 && p.after.pee < 7); });
+test('at the same P high, a stiff chest wall lowers transpulmonary pressure by more than a third and recruits less', () => {
+  const [a, b] = run('aprv-wall'); near(a.after.pplat, 28, .2, 'P high reached'); near(b.after.pplat, 28, .2, 'P high reached'); near(b.after.pl + b.after.ppl, b.after.pplat, 1e-9, 'pressures sum');
+  assert.ok(b.after.pl < a.after.pl * 2 / 3 && b.after.openEE - b.before.openEE < (a.after.openEE - a.before.openEE) * .6);
+});
 test('scenario text is complete', () => { for (const s of SCENARIOS) { assert.ok(s.choices[s.answer]); const text = s.explain(run(s.id), s.titrate ? [trials.high, trials.low] : null); assert.equal(text.length, 3); assert.ok(!/NaN|undefined/.test(text.join())); } });

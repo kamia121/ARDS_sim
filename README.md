@@ -4,7 +4,7 @@
 
 An educational simulator of ARDS mechanics for trainees, in two pages.
 
-**Lung simulator** (`index.html`, `lab.css`, `src/lab/`). Two patients are ventilated side by side in real time, each with 4,000 lung units drawn as an axial slice. Seven scenarios cover recruitability, excessive PEEP, the baby lung, APRV, release time, a stiff chest wall and EIT-guided PEEP. Each asks for a prediction, applies the change and explains the result with numbers computed from the model. The Evidence and model tab lists the sources, assumptions and limits.
+**Lung simulator** (`index.html`, `lab.css`, `src/lab/`). Two patients are ventilated side by side in real time, each with 4,000 lung units drawn as an axial slice. Eight scenarios cover recruitability, excessive PEEP, the baby lung, APRV by recruitability, release time and chest wall, a stiff chest wall and EIT-guided PEEP. Each asks for a prediction, applies the change and explains the result with numbers computed from the model. The Evidence and model tab lists the sources, assumptions and limits.
 
 | File | Contents |
 | --- | --- |
