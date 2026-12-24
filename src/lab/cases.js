@@ -14,19 +14,19 @@ export const ventFor = ({ peep, vt }) => ({ mode: 'vc', peep, vt, rr: rate(vt) }
 const lung = p => ({ v0: 1800, tissue: 1600, ppl0: 4, vref: 1000, ecw: 6, gradient: 9, ...p });
 export const CASES = [
   { id: 'opens', lung: lung({ name: 'Highly recruitable', stable: .35, recruitable: .42 }), seed: 7, story: 'Severe ARDS two days after abdominal sepsis.',
-    why: 'Much of this lung is closed but can still open. PEEP holds it open, so each breath spreads over more lung. That is why driving pressure barely rises as PEEP goes up.' },
+    why: 'Much of this lung is collapsed but recruitable. PEEP keeps it open, so each breath is shared by more of the lung. Driving pressure barely rises with PEEP for this reason.' },
   { id: 'filled', lung: lung({ name: 'Poorly recruitable', stable: .40, recruitable: .07 }), seed: 11, story: 'Severe ARDS from pneumonia in both lower lobes.',
-    why: 'Most of the closed lung is filled in, and pressure cannot open it. Extra PEEP goes to the part that is already open and stretches it. Driving pressure climbs as PEEP goes up.' },
+    why: 'Most of the airless lung is filled in, and pressure will not open it. Extra PEEP goes to the lung that is already open and overdistends it, so driving pressure climbs.' },
   { id: 'some', lung: lung({ name: 'Moderately recruitable', stable: .40, recruitable: .25 }), seed: 3, story: 'Moderate ARDS after a large aspiration.',
-    why: 'Some of this lung opens with moderate PEEP. After that there is little left to open, and more pressure mainly stretches the open part.' },
+    why: 'Some of this lung opens with moderate PEEP. Beyond that there is little left to open, and extra PEEP mostly stretches the lung that is already open.' },
   { id: 'tiny', lung: lung({ name: 'Very small baby lung', stable: .24, recruitable: .08 }), seed: 5, story: 'Severe ARDS, day 9, with dense consolidation.',
-    why: 'Only about a quarter of this lung takes in air. Every breath, sized for a whole lung, goes into that small part. Low PEEP and a small tidal volume both protect it.' },
+    why: 'Only about a quarter of this lung takes in air, so the whole breath goes to a very small baby lung. We protect it with low PEEP and a small tidal volume.' },
   { id: 'wall', lung: lung({ name: 'Recruitable, with a stiff chest wall', stable: .38, recruitable: .38, ppl0: 10, ecw: 13 }), seed: 9, story: 'Severe ARDS with a tense, distended abdomen.',
-    why: 'The stiff chest wall uses up much of the airway pressure. Plateau pressure looks alarming, but the lung itself is not stretched much. This lung needs more PEEP than the plateau pressure suggests.' },
+    why: 'The stiff chest wall takes up much of the airway pressure. Plateau pressure is high, but the lung itself is not overdistended. This patient needs more PEEP than the plateau pressure suggests.' },
   { id: 'late', lung: lung({ name: 'Poorly recruitable', stable: .48, recruitable: .06 }), seed: 21, story: 'Moderate ARDS, day 6, after viral pneumonia.',
-    why: 'Almost all of the lung that can open is open already. More PEEP adds stretch and opens very little.' },
+    why: 'Almost all of the lung that can open is already open. Extra PEEP opens very little and stretches the rest.' },
   { id: 'wet', lung: lung({ name: 'Highly recruitable', stable: .30, recruitable: .46, tissue: 1800 }), seed: 15, story: 'Severe ARDS a day after massive transfusion.',
-    why: 'This heavy lung has collapsed under its own weight, and most of the closed part can open. PEEP holds it open.' }
+    why: 'This heavy lung has collapsed under its own weight, and most of the collapsed part is recruitable. PEEP keeps it open.' }
 ];
 export const caseOf = id => CASES.find(c => c.id === id);
 

@@ -254,8 +254,8 @@ export function drawTitration(canvas, { peep = [], collapse = [], over = [], tru
   const { g, w, h, th } = c;
   text(g, fit(g, title, w - 4), 2, 8, th.axis);
   const series = [
-    { y: truthCollapse, color: th.collapse, name: 'closed (actual)', truth: true },
-    { y: truthOver, color: th.over, name: 'overstretched (actual)', truth: true },
+    { y: truthCollapse, color: th.collapse, name: 'collapsed (actual)', truth: true },
+    { y: truthOver, color: th.over, name: 'overdistended (actual)', truth: true },
     { y: collapse, color: th.collapse, name: 'collapse' },
     { y: over, color: th.over, name: 'overdistension' },
   ].filter(s => s.y?.length);

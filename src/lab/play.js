@@ -7,11 +7,11 @@ const verdict = points => points >= 90 ? 'Right on target' : points >= 70 ? 'Clo
 /** What went wrong or right with a setting, in the order that matters most. */
 export function feedback({ mine, best }) {
   const out = [];
-  if (mine.over - best.over > .03) out.push(`${pct(mine.over)} of the lung was overstretched, compared with ${pct(best.over)} at the target.`);
-  if (mine.closed - best.closed > .03) out.push(`${pct(mine.closed)} of the lung stayed closed although pressure could have opened it, compared with ${pct(best.closed)} at the target.`);
-  if (mine.vt > USUAL_VT) out.push(`A tidal volume above ${USUAL_VT} mL/kg costs points, even where the picture looks fine. In a trial of 861 patients, 31% died with 6 mL/kg and 40% with 12 mL/kg (ARMA, 2000).`);
-  if (mine.peep > best.peep && !out.length) out.push('Your PEEP was higher than this lung needed. High PEEP can also lower blood pressure, which this model leaves out.');
-  if (!out.length) out.push('Your setting opened about as much lung as the target did, without extra stretch.');
+  if (mine.over - best.over > .03) out.push(`${pct(mine.over)} of the lung was overdistended, compared with ${pct(best.over)} at the target.`);
+  if (mine.closed - best.closed > .03) out.push(`${pct(mine.closed)} of the lung stayed collapsed even though it was recruitable, compared with ${pct(best.closed)} at the target.`);
+  if (mine.vt > USUAL_VT) out.push(`You lose points for a tidal volume above ${USUAL_VT} mL/kg even when the lung looks fine, as this model does not show every harm of a larger breath. Mortality was 31% at 6 mL/kg and 40% at 12 mL/kg in a trial of 861 patients (ARMA, 2000).`);
+  if (mine.peep > best.peep && !out.length) out.push('Your PEEP was higher than this lung needed. High PEEP can lower blood pressure, which this model does not show.');
+  if (!out.length) out.push('Your setting opened about as much lung as the target did without overdistending it.');
   return out;
 }
 
@@ -23,8 +23,8 @@ export function initPlay({ $, el, patient, reveal, rush, cover, press }) {
     range.oninput = () => { setting = { ...setting, [key]: list[+range.value] }; show(); adjust(false); }; range.onchange = () => adjust(true);
     return { range, show, node: el('label', {}, label, out, range, el('small', { id: `hint-${key}`, textContent: hint })) };
   };
-  const peep = input('peep', PEEPS, 'PEEP', 'cmH2O', 'Pressure left in the lungs between breaths. It holds lung open.');
-  const vt = input('vt', VTS, 'Tidal volume', 'mL/kg', 'Size of each breath. The rate changes to match.');
+  const peep = input('peep', PEEPS, 'PEEP', 'cmH2O', 'Pressure left in the lung when a breath ends. It keeps the lung open.');
+  const vt = input('vt', VTS, 'Tidal volume', 'mL/kg', 'Size of each breath. The rate adjusts to match.');
   $('play-controls').append(peep.node, vt.node);
 
   function adjust(done) {
@@ -47,9 +47,9 @@ export function initPlay({ $, el, patient, reveal, rush, cover, press }) {
   function begin() {
     const { id, hidden } = round[k], c = caseOf(id); phase = 'set'; setting = { ...START }; peak = START.peep; ct = false; tried = new Map(); clearTimeout(timer);
     $('play').dataset.phase = phase; $('intro').hidden = k > 0; $('story').textContent = c.story;
-    $('task').textContent = k === 0 ? 'Move PEEP and watch the lung. Get as much of the bar blue as you can, with as little orange as you can. Then lock in your setting.'
-      : k === 1 ? 'Try the same thing here. This lung may not answer in the same way.'
-      : 'This lung is hidden, as it is at the bedside. Raise PEEP one step at a time and watch driving pressure. If it stays level, lung is probably opening. If it climbs, the open lung is probably being stretched.';
+    $('task').textContent = k === 0 ? 'Move PEEP and watch the lung. Try to make as much of the bar blue as you can while keeping the orange small, and then lock in your setting.'
+      : k === 1 ? 'Try the same thing in this patient. This lung may respond differently.'
+      : 'We cannot see the lung at the bedside, so this one is hidden. Raise PEEP one step at a time and watch driving pressure. If it stays level, we are probably recruiting lung. If it climbs, we are probably overdistending the lung that is already open.';
     $('verdict').hidden = true; $('end').hidden = true; $('lock').hidden = false; $('scan').hidden = !hidden; $('scan').disabled = false; $('scan').textContent = `Look with a CT (−${CT_COST} points)`;
     for (const x of [peep, vt]) { x.range.disabled = false; x.show(); }
     patient.restart(c, ventFor(setting)); reveal(null); cover(hidden); drawTried(); progress(); timer = setTimeout(note, 300);
@@ -66,7 +66,7 @@ export function initPlay({ $, el, patient, reveal, rush, cover, press }) {
   function finish() {
     phase = 'end'; $('play').dataset.phase = phase; $('verdict').hidden = true; let best = 0; try { best = +localStorage.getItem('ards-best') || 0; localStorage.setItem('ards-best', Math.max(best, total())); } catch {}
     $('story').textContent = `You scored ${total()} of 500.${best ? total() > best ? ` That beats your earlier best of ${best}.` : ` Your best so far is ${best}.` : ''}`;
-    $('task').textContent = 'Compare the targets. Every patient had ARDS, and the PEEP that suited one would have harmed another.';
+    $('task').textContent = 'Compare the targets. Every patient had ARDS, but the PEEP that helped one patient would have overdistended another.';
     $('end').hidden = false;
     $('results').replaceChildren(el('thead', {}, el('tr', {}, ...['Patient', 'You', 'Target', 'Points'].map(t => el('th', { textContent: t })))), el('tbody', {}, ...points.map(p => el('tr', {}, el('th', { textContent: caseOf(p.id).lung.name }), ...[`${p.mine.peep} / ${p.mine.vt}`, `${p.best.peep} / ${p.best.vt}`, p.points].map(t => el('td', { textContent: t }))))));
     progress();

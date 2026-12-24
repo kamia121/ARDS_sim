@@ -25,7 +25,7 @@ const once = (type, kind) => { const key = `${type} ${kind}`; if (!cache.has(key
 /** Label, value, unit, when to highlight, extra text. The first six show by default. */
 const READS = [
   ['Open lung', b => pct(b.openEE), 'of lung'],
-  ['Overstretched', b => pct(b.over), 'of open lung', b => b.over > .1],
+  ['Overdistended', b => pct(b.over), 'of open lung', b => b.over > .1],
   ['Opens and closes', b => pct(b.cyclic), 'of lung', b => b.cyclic > .05],
   ['Driving pressure', b => b.dp.toFixed(1), 'cmH2O', b => b.dp > 15],
   ['Plateau pressure', b => b.pplat.toFixed(1), 'cmH2O', b => b.pplat > 30],
@@ -38,7 +38,7 @@ const READS = [
   ['Mechanical power', b => b.power.toFixed(0), 'J/min']
 ];
 /** The whole lung at the last breath, divided into five groups. */
-const STATES = [['safe', 'Open'], ['over', 'Overstretched'], ['cyclic', 'Opens and closes'], ['closed', 'Closed, can open'], ['consolidated', 'Filled, cannot open']];
+const STATES = [['safe', 'Open'], ['over', 'Overdistended'], ['cyclic', 'Opens and closes'], ['closed', 'Collapsed, recruitable'], ['consolidated', 'Filled in, will not open']];
 function stateBar() {
   const parts = STATES.map(([k]) => el('i', { className: k })), bar = el('div', { className: 'states' }, ...parts); bar.setAttribute('role', 'img');
   bar.show = q => { STATES.forEach(([k], i) => { parts[i].style.width = pct(q[k]); parts[i].textContent = q[k] >= .09 ? pct(q[k]) : ''; }); bar.setAttribute('aria-label', STATES.map(([k, label]) => `${label} ${pct(q[k])}`).join(', ')); };
@@ -70,10 +70,11 @@ function describeVent(p) {
   const v = p.vent; p.line.textContent = v.mode === 'vc' ? `VC  PEEP ${v.peep}  VT ${v.vt} mL/kg  RR ${v.rr}` : `APRV  ${v.phigh}/${v.plow}  T high ${v.thigh} s  release to ${pct(v.term)} of peak flow`;
 }
 function readouts(p) {
-  const s = p.sim, b = s?.breath; if (!b || p.shown === s.breaths) return; p.shown = s.breaths;
+  // The breath during a rise in PEEP fills the lung to its new volume and returns almost nothing, so its numbers would mislead.
+  const s = p.sim, b = s?.breath; if (!b || p.shown === s.breaths || b.vtkg < 1) return; p.shown = s.breaths;
   READS.forEach(([, value, unit, hot, extra], k) => { p.values[k].replaceChildren(value(b), ...(unit ? [' ', el('small', { textContent: extra ? `${unit} ${extra(b)}` : unit })] : [])); p.values[k].className = hot?.(b) ? 'hot' : ''; });
   p.foam?.setCyclic(s.lastEI.open, s.lastEE.open); p.bar.show(b.states);
-  p.canvas.setAttribute('aria-label', p.covered ? 'The lung is hidden' : `Patient ${p.name}: ${pct(b.openEE)} of the lung open at end expiration, ${pct(b.over)} of open lung overstretched`);
+  p.canvas.setAttribute('aria-label', p.covered ? 'The lung is hidden' : `Patient ${p.name}: ${pct(b.openEE)} of the lung open at end expiration, ${pct(b.over)} of open lung overdistended`);
   dirty = true;
 }
 
@@ -98,7 +99,7 @@ document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { change
 
 /* ---------- scenarios ---------- */
 /** Label, value, number of decimals, multiplier. */
-const COMPARE = [['Open lung, %', b => b.openEE, 0, 100], ['Overstretched, % of open lung', b => b.over, 0, 100], ['Opens and closes, %', b => b.cyclic, 0, 100], ['Driving pressure, cmH2O', b => b.dp, 1], ['Plateau pressure, cmH2O', b => b.pplat, 1], ['Transpulmonary pressure, cmH2O', b => b.pl, 1], ['Alveolar pressure, end expiration, cmH2O', b => b.pee, 1], ['Tidal strain', b => b.dynamic, 2], ['Static strain', b => b.static, 2]];
+const COMPARE = [['Open lung, %', b => b.openEE, 0, 100], ['Overdistended, % of open lung', b => b.over, 0, 100], ['Opens and closes, %', b => b.cyclic, 0, 100], ['Driving pressure, cmH2O', b => b.dp, 1], ['Plateau pressure, cmH2O', b => b.pplat, 1], ['Transpulmonary pressure, cmH2O', b => b.pl, 1], ['Alveolar pressure, end expiration, cmH2O', b => b.pee, 1], ['Tidal strain', b => b.dynamic, 2], ['Static strain', b => b.static, 2]];
 const compare = patients.map((p, i) => { const before = stateBar(), now = stateBar(), body = el('tbody'), root = el('div', { className: 'compare' }); root.style.setProperty('--p', COLORS[i]);
   root.append(el('h3', { textContent: `Patient ${p.name}` }), el('span', { textContent: 'Before' }), before, el('span', { textContent: 'Now' }), now, el('table', {}, el('thead', {}, el('tr', {}, ...['', 'Before', 'Now', 'Change'].map(textContent => el('th', { textContent })))), body)); $('compare').append(root); return { before, now, body }; });
 /** Before is the patient as the scenario began. Now follows the lung breath by breath, and shows the settled result once that is known. */

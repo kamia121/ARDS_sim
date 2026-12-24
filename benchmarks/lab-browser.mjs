@@ -15,7 +15,8 @@ try {
     await page.goto(`${url}#eit`); await page.click('#choices button'); await page.click('#apply'); await page.waitForSelector('#answer .lead', { timeout: 40000 });
     const fits = await page.evaluate(() => { const maps = [...document.querySelectorAll('.eit .map')].map(m => m.getBoundingClientRect()); return document.documentElement.scrollWidth <= innerWidth && maps.every((a, i) => maps.every((b, j) => i >= j || a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top)); });
     assert.ok(fits, `${width}: EIT maps do not overlap and the page does not scroll sideways`);
-    await page.click('#t-compare'); assert.ok(await page.locator('#compare .moved').count() > 3, 'the comparison shows changes'); await page.close();
+    await page.click('#t-compare'); await page.waitForFunction(() => document.querySelectorAll('#compare .moved').length > 3, null, { timeout: 15000 }); // the comparison updates with each full breath
+    await page.close();
   }));
   assert.deepEqual(errors, []); console.log('Lab browser check passed.');
 } finally { await browser.close(); }
