@@ -4,7 +4,7 @@
 
 An educational simulator of ARDS mechanics for trainees, in two pages.
 
-**Lung simulator** (`index.html`, `lab.css`, `src/lab/`). The front page is a challenge: the player sets PEEP and tidal volume for five fictional patients, commits, and then sees the lung beside the best setting the model found. Eight lessons apply one change to two patients and cover recruitability, excessive PEEP, the baby lung, APRV by recruitability, release time and chest wall, a stiff chest wall and EIT-guided PEEP. Each lung has 16,000 units drawn as an axial slice. The Guide page explains the terms for students and residents, and the Evidence page gives sources, assumptions and limits.
+**Lung simulator** (`index.html`, `lab.css`, `src/lab/`). The front page is a challenge: the player sets PEEP and tidal volume for five fictional patients, commits, and then sees the lung beside the best setting the model found. Nine lessons apply one change to two patients and cover recruitability, excessive PEEP, the baby lung, APRV by recruitability, release time and chest wall, a stiff chest wall and EIT-guided PEEP. Each lung has 16,000 units drawn as an axial slice. The Guide page explains the terms for students and residents, and the Evidence page gives sources, assumptions and limits.
 
 | File | Contents |
 | --- | --- |
