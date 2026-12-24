@@ -21,6 +21,7 @@
     "test:experiments-browser": "node benchmarks/experiments-browser.mjs",
     "test:pleural-browser": "node benchmarks/pleural-browser.mjs",
     "test:learner-copy-browser": "node benchmarks/learner-copy-browser.mjs",
+    "test:lab-browser": "node benchmarks/lab-browser.mjs",
     "test:unified-browser": "node benchmarks/unified-browser.mjs",
     "test:unified-learner-browser": "node benchmarks/unified-learner-browser.mjs",
     "bench:unified-sensitivity": "node benchmarks/unified-sensitivity.mjs"

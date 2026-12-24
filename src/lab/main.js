@@ -4,62 +4,77 @@ import { SCENARIOS } from './scenarios.js';
 import { Foam } from './foam.js';
 import { Strip, drawPV, drawTitration } from './charts.js';
 import { tidalImage, distribution, GRID } from './eit.js';
+import { initPlay } from './play.js';
+import { START, ventFor } from './cases.js';
 
 const $ = id => document.getElementById(id), SEED = 7, NAMES = ['A', 'B'], COLORS = ['#74b0e4', '#e08a74'];
 const pct = x => `${Math.round(100 * x)}%`;
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const press = (buttons, on) => buttons.forEach(b => b.setAttribute('aria-pressed', on(b)));
 
-/* ---------- worker ---------- */
-const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' }), waiting = new Map(); let calls = 0;
-worker.onmessage = ({ data }) => { const w = waiting.get(data.id); waiting.delete(data.id); data.error ? w.reject(new Error(data.error)) : w.resolve(data.result); };
-const ask = message => new Promise((resolve, reject) => { const id = ++calls; waiting.set(id, { resolve, reject }); worker.postMessage({ id, ...message }); });
+/* ---------- workers ---------- */
+// One worker for each patient, so that both are computed at the same time.
+const waiting = new Map(); let calls = 0;
+const workers = NAMES.map(() => { const w = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' }); w.onmessage = ({ data }) => { const f = waiting.get(data.id); waiting.delete(data.id); data.error ? f.reject(new Error(data.error)) : f.resolve(data.result); }; return w; });
+const ask = message => new Promise((resolve, reject) => { const id = ++calls; waiting.set(id, { resolve, reject }); workers[id % workers.length].postMessage({ id, ...message }); });
 const cache = new Map();
 /** Titration and recruitability depend only on the patient, so each is computed once. */
 const once = (type, kind) => { const key = `${type} ${kind}`; if (!cache.has(key)) cache.set(key, ask({ type, kind, seed: SEED })); return cache.get(key); };
 
 /* ---------- patients ---------- */
+/** Label, value, unit, when to highlight, extra text. The first six show by default. */
 const READS = [
-  ['Open lung, end expiration', b => pct(b.openEE)],
-  ['Past strain limit, of open lung', b => pct(b.over), '', b => b.over > .1],
-  ['Lung filled, end inspiration', b => pct(b.fill), 'of capacity', b => b.fill > .75],
+  ['Open lung', b => pct(b.openEE), 'of lung'],
+  ['Overdistended', b => pct(b.over), 'of open lung', b => b.over > .1],
   ['Opens and closes', b => pct(b.cyclic), 'of lung', b => b.cyclic > .05],
   ['Driving pressure', b => b.dp.toFixed(1), 'cmH2O', b => b.dp > 15],
   ['Plateau pressure', b => b.pplat.toFixed(1), 'cmH2O', b => b.pplat > 30],
+  ['Tidal or release volume', b => b.vtkg.toFixed(1), 'mL/kg'],
+  ['Lung filled, end inspiration', b => pct(b.fill), 'of capacity', b => b.fill > .75],
   ['Transpulmonary, end inspiration', b => b.pl.toFixed(1), 'cmH2O'],
   ['Tidal / static strain', b => `${b.dynamic.toFixed(2)} / ${b.static.toFixed(2)}`],
-  ['Tidal or release volume', b => b.vtkg.toFixed(1), 'mL/kg'],
   ['Alveolar pressure, end expiration', b => b.pee.toFixed(1), 'cmH2O'],
   ['Minute ventilation', b => b.minute.toFixed(1), 'L/min', undefined, b => `at ${b.rr.toFixed(0)}/min`],
   ['Mechanical power', b => b.power.toFixed(0), 'J/min']
 ];
+/** The whole lung at the last breath, divided into five groups. */
+const STATES = [['safe', 'Open'], ['over', 'Overdistended'], ['cyclic', 'Opens and closes'], ['closed', 'Collapsed, recruitable'], ['consolidated', 'Filled in, will not open']];
+function stateBar() {
+  const parts = STATES.map(([k]) => el('i', { className: k })), bar = el('div', { className: 'states' }, ...parts); bar.setAttribute('role', 'img');
+  bar.show = q => { STATES.forEach(([k], i) => { parts[i].style.width = pct(q[k]); parts[i].textContent = q[k] >= .09 ? pct(q[k]) : ''; }); bar.setAttribute('aria-label', STATES.map(([k, label]) => `${label} ${pct(q[k])}`).join(', ')); };
+  return bar;
+}
 const patients = NAMES.map((name, i) => {
   const root = el('section', { className: 'patient' }), select = el('select', { ariaLabel: `Lung of patient ${name}` }), line = el('div', { className: 'vline' });
   root.style.setProperty('--p', COLORS[i]);
   for (const [kind, p] of Object.entries(PATIENTS)) select.append(new Option(p.name, kind));
   let canvas = el('canvas', { className: 'lung' }), foam = null; canvas.setAttribute('role', 'img');
   try { foam = new Foam(canvas); } catch { canvas = el('p', { className: 'nogl', textContent: 'The lung picture needs WebGL 2, which this browser does not provide. The measurements below still update.' }); }
-  const strip = el('canvas', { className: 'strip' }), flow = el('canvas', { className: 'strip' }), values = READS.map(() => el('dd')), reads = el('dl', { className: 'reads' });
-  READS.forEach(([label], k) => reads.append(el('div', {}, el('dt', { textContent: label }), values[k])));
-  root.append(el('header', {}, el('h2', { textContent: `Patient ${name}` }), select), line, canvas, strip, flow, reads);
+  const strip = el('canvas', { className: 'strip' }), flow = el('canvas', { className: 'strip' }), values = READS.map(() => el('dd')), reads = el('dl', { className: 'reads' }), title = el('h2', { textContent: `Patient ${name}` }), bar = stateBar(), stage = el('div', { className: 'stage' });
+  READS.forEach(([label], k) => reads.append(el('div', { className: k > 5 ? 'extra' : [3, 4].includes(k) ? '' : 'lesson-read' }, el('dt', { textContent: label }), values[k])));
+  stage.append(canvas); flow.classList.add('flow');
+  root.append(el('header', {}, title, select), line, stage, bar, reads, strip, flow);
   $('patients').append(root);
-  const p = { name, select, line, canvas, foam, values, vent: { ...DEFAULT_VENT }, kind: 'high', shown: -1,
+  const p = { name, root, title, stage, bar, seen: true, select, line, canvas, foam, values, vent: { ...DEFAULT_VENT }, kind: 'high', shown: -1,
     paw: new Strip(strip, { label: 'Airway and alveolar pressure', unit: 'cmH2O', min: 0, max: 30, colors: [COLORS[i], '#8e9389'] }), flow: new Strip(flow, { label: 'Flow', unit: 'L/s', min: -1, max: 1, colors: [COLORS[i]] }) };
   select.onchange = () => { load(p, select.value, p.vent); leave(); refreshPanel(); };
+  new IntersectionObserver(([e]) => { p.seen = e.isIntersecting; redraw = true; }).observe(stage);
   return p;
 });
-function load(p, kind, vent) {
-  p.kind = p.select.value = kind; p.vent = { ...DEFAULT_VENT, ...vent }; p.sim = new Sim(new Lung(kind, SEED), p.vent); p.sim.run(12); p.shown = -1; p.paw.clear(); p.flow.clear();
-  p.foam?.setLung(p.sim.lung); describeVent(p); readouts(p);
+/** kind is the name of a patient, or a challenge case with its own lung and seed. */
+function load(p, kind, vent, breaths = 12) {
+  const own = typeof kind === 'object'; p.kind = kind; if (!own) p.select.value = kind; p.vent = { ...DEFAULT_VENT, ...vent }; p.sim = new Sim(own ? new Lung(kind.lung, kind.seed) : new Lung(kind, SEED), p.vent); p.sim.run(breaths, .02); p.base = p.sim.breath; p.settled = null; p.shown = -1; p.paw.clear(); p.flow.clear();
+  p.foam?.setLung(p.sim.lung); p.start = JSON.stringify(p.vent); describeVent(p); readouts(p);
 }
 function describeVent(p) {
   const v = p.vent; p.line.textContent = v.mode === 'vc' ? `VC  PEEP ${v.peep}  VT ${v.vt} mL/kg  RR ${v.rr}` : `APRV  ${v.phigh}/${v.plow}  T high ${v.thigh} s  release to ${pct(v.term)} of peak flow`;
 }
 function readouts(p) {
-  const s = p.sim, b = s.breath; if (p.shown === s.breaths) return; p.shown = s.breaths;
+  // The breath during a rise in PEEP fills the lung to its new volume and returns almost nothing, so its numbers would mislead.
+  const s = p.sim, b = s?.breath; if (!b || p.shown === s.breaths || b.vtkg < 1) return; p.shown = s.breaths;
   READS.forEach(([, value, unit, hot, extra], k) => { p.values[k].replaceChildren(value(b), ...(unit ? [' ', el('small', { textContent: extra ? `${unit} ${extra(b)}` : unit })] : [])); p.values[k].className = hot?.(b) ? 'hot' : ''; });
-  p.foam?.setCyclic(s.lastEI.open, s.lastEE.open);
-  p.canvas.setAttribute('aria-label', `Patient ${p.name}, ${PATIENTS[p.kind].name}: ${pct(b.openEE)} of the lung open at end expiration, ${pct(b.over)} of open lung past the strain limit`);
+  p.foam?.setCyclic(s.lastEI.open, s.lastEE.open); p.bar.show(b.states);
+  p.canvas.setAttribute('aria-label', p.covered ? 'The lung is hidden' : `Patient ${p.name}: ${pct(b.openEE)} of the lung open at end expiration, ${pct(b.over)} of open lung overdistended`);
   dirty = true;
 }
 
@@ -70,7 +85,7 @@ const CONTROLS = {
 };
 let target = 'both', dirty = true;
 const chosen = () => target === 'both' ? patients : [patients[+target]];
-function change(patch) { for (const p of chosen()) { p.vent = { ...p.vent, ...patch }; p.sim.setVent(p.vent); describeVent(p); } leave(); }
+function change(patch) { for (const p of chosen()) { p.vent = { ...p.vent, ...patch }; p.sim.setVent(p.vent); p.settled = null; describeVent(p); } leave(); }
 function showControls() {
   const v = chosen()[0].vent; press(document.querySelectorAll('[data-target]'), b => b.dataset.target === target); press(document.querySelectorAll('[data-mode]'), b => b.dataset.mode === v.mode);
   $('controls').replaceChildren(...CONTROLS[v.mode].map(([key, label, unit, min, max, step]) => {
@@ -83,14 +98,23 @@ document.querySelectorAll('[data-target]').forEach(b => b.onclick = () => { targ
 document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { change({ mode: b.dataset.mode }); showControls(); });
 
 /* ---------- scenarios ---------- */
-const COMPARE = [['Open lung', b => pct(b.openEE)], ['Past strain limit', b => pct(b.over)], ['Driving pressure, cmH2O', b => b.dp.toFixed(1)], ['Plateau pressure, cmH2O', b => b.pplat.toFixed(1)], ['Transpulmonary pressure, cmH2O', b => b.pl.toFixed(1)], ['Alveolar pressure at end expiration, cmH2O', b => b.pee.toFixed(1)], ['Tidal strain', b => b.dynamic.toFixed(2)], ['Static strain', b => b.static.toFixed(2)], ['Opens and closes', b => pct(b.cyclic)]];
+/** Label, value, number of decimals, multiplier. */
+const COMPARE = [['Open lung, %', b => b.openEE, 0, 100], ['Overdistended, % of open lung', b => b.over, 0, 100], ['Opens and closes, %', b => b.cyclic, 0, 100], ['Driving pressure, cmH2O', b => b.dp, 1], ['Plateau pressure, cmH2O', b => b.pplat, 1], ['Transpulmonary pressure, cmH2O', b => b.pl, 1], ['Alveolar pressure, end expiration, cmH2O', b => b.pee, 1], ['Tidal strain', b => b.dynamic, 2], ['Static strain', b => b.static, 2]];
+const compare = patients.map((p, i) => { const before = stateBar(), now = stateBar(), body = el('tbody'), root = el('div', { className: 'compare' }); root.style.setProperty('--p', COLORS[i]);
+  root.append(el('h3', { textContent: `Patient ${p.name}` }), el('span', { textContent: 'Before' }), before, el('span', { textContent: 'Now' }), now, el('table', {}, el('thead', {}, el('tr', {}, ...['', 'Before', 'Now', 'Change'].map(textContent => el('th', { textContent })))), body)); $('compare').append(root); return { before, now, body }; });
+/** Before is the patient as the scenario began. Now follows the lung breath by breath, and shows the settled result once that is known. */
+function drawCompare() {
+  $('compare-note').textContent = patients.some(p => JSON.stringify(p.vent) !== p.start) ? 'Before: the starting settings. Now: the present settings, updated with every breath.' : 'Nothing has changed yet, so both columns match. Press the orange button or move a ventilator control, and the Now column will change.';
+  patients.forEach((p, i) => { const c = compare[i], a = p.settled?.before ?? p.base, b = p.settled?.after ?? p.sim.breath; c.before.show(a.states); c.now.show(b.states);
+    c.body.replaceChildren(...COMPARE.map(([label, f, digits, by = 1]) => { const x = (f(a) * by).toFixed(digits), y = (f(b) * by).toFixed(digits), d = (y - x).toFixed(digits); return el('tr', {}, el('th', { textContent: label }), el('td', { textContent: x }), el('td', { textContent: y }), el('td', { className: +d ? 'moved' : '', textContent: +d ? `${d > 0 ? '+' : '−'}${Math.abs(d).toFixed(digits)}` : '0' })); })); });
+}
 let scenario = null, turn = 0, applied = false;
 const chips = SCENARIOS.map(s => el('button', { type: 'button', textContent: s.name, onclick: () => open(s) })); $('scenarios').append(...chips);
 
 function open(s) {
   scenario = s; applied = false; turn++; target = 'both'; press(chips, b => b.textContent === s.name);
   s.patients.forEach((kind, i) => load(patients[i], kind, s.from)); showControls(); setSpeed(1);
-  $('setup').textContent = s.setup; $('question').textContent = s.question; $('answer').hidden = true; $('answer').replaceChildren(); $('compare').replaceChildren(el('caption', { textContent: 'The comparison appears after the change is applied.' }));
+  $('aim').textContent = s.aim; $('setup').textContent = s.setup; $('question').textContent = s.question; $('watch').textContent = s.watch; $('answer').hidden = true; $('answer').replaceChildren();
   $('apply').textContent = s.action; $('apply').disabled = true;
   $('choices').replaceChildren(...s.choices.map((text, i) => el('button', { type: 'button', textContent: text, onclick: () => { s.guess = i; press([...$('choices').children], b => b.textContent === text); $('apply').disabled = false; } })));
   tab(s.panel ?? 'pv'); history.replaceState(null, '', `#${s.id}`);
@@ -100,15 +124,18 @@ function leave() { if (!scenario) return; scenario = null; turn++; press(chips, 
 async function apply() {
   const s = scenario, mine = turn; if (!s || applied) return; applied = true; $('apply').disabled = true;
   [...$('choices').children].forEach((b, i) => { b.disabled = true; if (i === s.answer) b.classList.add('right'); else if (i === s.guess) b.classList.add('wrong'); });
-  for (const p of patients) { p.vent = { ...p.vent, ...s.to }; p.sim.setVent(p.vent); describeVent(p); } showControls(); if (!s.titrate) setSpeed(4);
-  $('answer').hidden = false; $('answer').replaceChildren(el('p', { textContent: 'Computing the settled response…' }));
+  const change = to => { patients.forEach((p, i) => { p.vent = { ...p.vent, ...to[i] }; p.sim.setVent(p.vent); describeVent(p); }); showControls(); setSpeed(4); };
+  if (!s.titrate) change([s.to, s.to]);
+  if (matchMedia('(max-width: 900px)').matches) $('patients').scrollIntoView({ block: 'start', behavior: 'smooth' });
+  $('answer').hidden = false; $('answer').replaceChildren(el('p', { textContent: 'Working out where both lungs settle…' }));
   try {
-    const [result, trials] = await Promise.all([ask({ type: 'settle', patients: s.patients.map(kind => ({ kind, seed: SEED, from: s.from, to: s.to })) }), s.titrate ? Promise.all(s.patients.map(kind => once('titrate', kind))) : null]);
-    if (mine !== turn) return;
-    $('answer').replaceChildren(...s.explain(result, trials).map(textContent => el('p', { textContent })));
-    if (s.titrate) runTrials();
-    $('compare').replaceChildren(el('caption', { textContent: 'Before and 40 breaths after the change' }), el('thead', {}, el('tr', {}, el('th'), ...['A before', 'A after', 'B before', 'B after'].map(t => el('th', { textContent: t })))),
-      el('tbody', {}, ...COMPARE.map(([label, f]) => el('tr', {}, el('th', { textContent: label }), ...result.flatMap(r => [r.before, r.after]).map(b => el('td', { textContent: f(b) }))))));
+    const trials = s.titrate ? await Promise.all(s.patients.map(kind => once('titrate', kind))) : null; if (mine !== turn) return;
+    // The EIT scenario moves each patient to the PEEP at which that patient's own curves cross.
+    const to = trials ? trials.map(t => ({ ...s.to, peep: Math.round(t.crossing) })) : [s.to, s.to]; if (trials) { runTrials(); change(to); }
+    const result = await Promise.all(s.patients.map((kind, i) => ask({ type: 'settle', patients: [{ kind, seed: SEED, from: s.from, to: to[i] }] }).then(r => r[0]))); if (mine !== turn) return;
+    const [lead, ...more] = s.short(result, trials);
+    $('answer').replaceChildren(el('p', { className: 'lead', textContent: lead }), ...more.map(textContent => el('p', { textContent })), el('details', {}, el('summary', { textContent: 'Numbers and mechanism, in more depth' }), ...s.explain(result, trials).map(textContent => el('p', { textContent }))));
+    patients.forEach((p, i) => { p.settled = result[i]; }); if (!s.panel) tab('compare'); dirty = true;
   } catch (error) { if (mine === turn) $('answer').replaceChildren(el('p', { textContent: `The comparison could not be computed: ${error.message}` })); }
 }
 $('apply').onclick = apply;
@@ -132,34 +159,34 @@ async function showTests() {
 
 const map = label => { const c = el('canvas', { className: 'map', width: GRID, height: GRID }); c.setAttribute('role', 'img'); c.setAttribute('aria-label', label); return c; };
 const eit = patients.map((p, i) => {
-  const live = map(`EIT tidal image, patient ${p.name}`), maps = map(`Regional collapse and overdistension, patient ${p.name}`), chart = el('canvas', { className: 'chart' }), liveText = el('figcaption'), mapText = el('figcaption', { textContent: 'Run the trial to map collapse (gray) and overdistension (red).' });
-  chart.setAttribute('role', 'img'); chart.setAttribute('aria-label', `Collapse and overdistension by PEEP, patient ${p.name}`);
-  const run = el('button', { type: 'button', textContent: 'Run falling PEEP trial' }), use = el('button', { type: 'button', textContent: 'Set PEEP to the crossing', disabled: true }), result = el('span'), root = el('div', { className: 'eit' });
-  root.style.setProperty('--p', COLORS[i]); root.append(el('div', { className: 'maps' }, el('figure', {}, live, liveText), el('figure', {}, maps, mapText)), chart, el('div', { className: 'wide' }, run, use, result)); $('eit').append(root);
-  const e = { live, liveText, maps, mapText, chart, run, use, result, trial: null, kind: null };
+  const views = [['live', 'Where each breath goes'], ['lost', 'Collapse'], ['wide', 'Overdistension']].map(([key, title]) => { const canvas = map(`${title}, patient ${p.name}`), text = el('figcaption'); return { key, canvas, text, node: el('figure', {}, el('h4', { textContent: title }), canvas, text) }; });
+  const chart = el('canvas', { className: 'chart' }); chart.setAttribute('role', 'img'); chart.setAttribute('aria-label', `Collapse and overdistension by PEEP, patient ${p.name}`);
+  const run = el('button', { type: 'button', textContent: 'Run falling PEEP trial' }), use = el('button', { type: 'button', textContent: 'Set PEEP to the crossing', disabled: true }), result = el('p'), root = el('div', { className: 'eit' });
+  root.style.setProperty('--p', COLORS[i]); root.append(el('h3', { textContent: `Patient ${p.name}` }), el('div', { className: 'maps' }, ...views.map(v => v.node)), el('div', { className: 'buttons' }, run, use), result, chart); $('eit').append(root);
+  const e = { ...Object.fromEntries(views.map(v => [v.key, v])), chart, run, use, result, trial: null, kind: null };
   run.onclick = () => runTrial(i); use.onclick = () => { const old = target; target = String(i); change({ mode: 'vc', peep: Math.round(e.trial.crossing) }); target = old; showControls(); dirty = true; };
   return e;
 });
+$('truth').onchange = () => { dirty = true; };
 async function runTrial(i) {
   const e = eit[i], kind = patients[i].kind; e.run.disabled = true; e.result.textContent = 'Running…';
   try { const trial = await once('titrate', kind); if (patients[i].kind !== kind) return; e.trial = trial; e.kind = kind; } catch (error) { e.result.textContent = error.message; return; } finally { e.run.disabled = false; }
   showTrial(i);
 }
 const runTrials = () => patients.forEach((_, i) => runTrial(i));
-function showTrial(i) { const e = eit[i], t = e.trial; e.use.disabled = !t; e.result.textContent = t ? `Crossing ${t.crossing.toFixed(1)} cmH2O. Collapse removed from PEEP 6 to 24: ${pct(t.delta)}.` : ''; dirty = true; }
+function showTrial(i) { const e = eit[i], t = e.trial; e.use.disabled = !t; e.result.textContent = t ? `The curves cross at PEEP ${t.crossing.toFixed(1)} cmH2O. Raising PEEP from 6 to 24 removed ${pct(t.delta)} collapse.` : 'Run the trial to fill in the two maps and the chart.'; dirty = true; }
 function paint(canvas, rgb) { const g = canvas.getContext('2d'), image = g.createImageData(GRID, GRID); for (let k = 0; k < GRID * GRID; k++) { const [r, gr, b] = rgb(k); image.data.set([r, gr, b, 255], 4 * k); } g.putImageData(image, 0, 0); }
 const BACK = [17, 20, 18], blend = (a, b, t) => a.map((x, k) => x + (b[k] - x) * Math.min(1, Math.max(0, t)));
 function drawEit() {
   patients.forEach((p, i) => {
     const e = eit[i], s = p.sim, image = tidalImage(s.lung, s.lastEE.gas, s.lastEI.gas), top = Math.max(...image), { dorsal } = distribution(image);
-    paint(e.live, k => { const v = image[k] / top; return v < .06 ? BACK : v < .55 ? blend([18, 44, 92], [60, 150, 220], v / .55) : blend([60, 150, 220], [240, 250, 255], (v - .55) / .45); });
-    e.liveText.textContent = `Tidal image. Dorsal half receives ${pct(dorsal)} of the breath.`;
-    const t = e.trial, peep = p.vent.mode === 'vc' ? p.vent.peep : null;
-    if (!t) { paint(e.maps, () => BACK); e.mapText.textContent = 'Run the trial to map collapse (gray) and overdistension (red).'; const g = e.chart.getContext('2d'); e.chart.width = e.chart.width; g.clearRect(0, 0, 1, 1); return; }
+    paint(e.live.canvas, k => { const v = image[k] / top; return v < .06 ? BACK : v < .55 ? blend([18, 44, 92], [60, 150, 220], v / .55) : blend([60, 150, 220], [240, 250, 255], (v - .55) / .45); });
+    e.live.text.textContent = `${pct(dorsal)} goes to the back half`;
+    const t = e.trial, peep = p.vent.mode === 'vc' ? p.vent.peep : null; e.chart.hidden = !t;
+    if (!t) { for (const v of [e.lost, e.wide]) { paint(v.canvas, () => BACK); v.text.textContent = 'No trial yet'; } return; }
     const near = t.peep.reduce((a, x, k) => Math.abs(x - (peep ?? t.crossing)) < Math.abs(t.peep[a] - (peep ?? t.crossing)) ? k : a, 0), { collapseMap, overMap } = t.steps[near];
-    paint(e.maps, k => !t.best[k] ? BACK : overMap[k] > collapseMap[k] ? blend([40, 58, 66], [235, 90, 66], overMap[k] * 2) : blend([40, 58, 66], [225, 230, 226], collapseMap[k] * 2));
-    e.mapText.textContent = `At PEEP ${t.peep[near]}: collapse ${pct(t.collapse[near])} (gray), overdistension ${pct(t.over[near])} (red).`;
-    drawTitration(e.chart, { ...t, current: peep, title: 'Share of lung by PEEP' });
+    for (const [v, values, color, share] of [[e.lost, collapseMap, [225, 230, 226], t.collapse[near]], [e.wide, overMap, [235, 90, 66], t.over[near]]]) { paint(v.canvas, k => t.best[k] ? blend([40, 58, 66], color, values[k] * 2) : BACK); v.text.textContent = `${pct(share)} at PEEP ${t.peep[near]}`; }
+    const { truthCollapse, truthOver, ...seen } = t; drawTitration(e.chart, { ...seen, ...($('truth').checked ? { truthCollapse, truthOver } : {}), current: peep, title: 'Compliance lost at each PEEP' });
   });
 }
 function drawLoops() {
@@ -169,20 +196,26 @@ function drawLoops() {
 }
 
 /* ---------- playback ---------- */
-let playing = !matchMedia('(prefers-reduced-motion: reduce)').matches, speed = 1, last = 0, owed = 0;
+let playing = !matchMedia('(prefers-reduced-motion: reduce)').matches, speed = 1, last = 0, owed = 0, hurry = 0;
+/** Runs time 20 times faster for a few seconds, so that a new setting takes effect while the player watches. */
+const rush = seconds => { if (playing) hurry = seconds; else { patients.forEach(p => { if (shown(p)) { p.sim.run(20, .02); readouts(p); } }); redraw = true; } };
+const shown = p => !p.root.hidden;
 const setSpeed = x => { speed = x; press(document.querySelectorAll('[data-speed]'), b => +b.dataset.speed === x); };
-const showPlay = () => { $('play').textContent = playing ? 'Pause' : 'Play'; };
-$('play').onclick = () => { playing = !playing; showPlay(); };
+const showPlay = () => { $('play-pause').textContent = playing ? 'Pause' : 'Play'; };
+$('play-pause').onclick = () => { playing = !playing; showPlay(); };
 document.querySelectorAll('[data-speed]').forEach(b => b.onclick = () => setSpeed(+b.dataset.speed));
-$('skip').onclick = () => { for (const p of patients) { p.sim.run(40); p.paw.clear(); p.flow.clear(); readouts(p); } redraw = true; };
+$('skip').onclick = () => { for (const p of patients) { p.sim.run(40, .02); p.paw.clear(); p.flow.clear(); readouts(p); } redraw = true; };
 const ct = on => { press(document.querySelectorAll('[data-ct]'), b => (b.dataset.ct === '1') === on); patients.forEach(p => { if (p.foam) p.foam.ct = on; }); redraw = true; };
 document.querySelectorAll('[data-ct]').forEach(b => b.onclick = () => ct(b.dataset.ct === '1'));
 let redraw = true; addEventListener('resize', () => { redraw = dirty = true; });
+/** Lowers the resolution of the lung picture if the browser cannot keep up. */
+let previous = 0, average = 16;
+function slow(now) { const gap = now - previous; previous = now; if (gap > 250) return; average += (gap - average) * .02; if (average > 34 && Foam.limit > 1) { Foam.limit = Math.max(1, Foam.limit - .5); average = 16; } }
 function frame(now) {
   requestAnimationFrame(frame); const dt = Math.min(.1, (now - last) / 1000); last = now; if ($('simulator').hidden) return;
-  if (playing) { owed += dt * speed; const n = Math.floor(owed / .01); owed -= n * .01; for (const p of patients) { for (let k = 0; k < n; k++) { p.sim.tick(.01); p.paw.push(p.sim.t, [p.sim.paw, p.sim.lung.pa]); p.flow.push(p.sim.t, [p.sim.flow / 1000]); } readouts(p); } }
-  if (playing || redraw || dirty) { for (const p of patients) { p.foam?.draw(); p.paw.draw(); p.flow.draw(); } redraw = false; }
-  if (dirty) { dirty = false; if (panel === 'pv') drawLoops(); if (panel === 'eit') drawEit(); }
+  slow(now); if (playing) { hurry -= dt; const fast = hurry > 0; owed += dt * (fast ? 20 : speed); $('simulator').classList.toggle('rush', fast); const n = Math.floor(owed / .01); owed -= n * .01; for (const p of patients) { if (!shown(p)) continue; for (let k = 0; k < n; k++) { p.sim.tick(.01); p.paw.push(p.sim.t, [p.sim.paw, p.sim.lung.pa]); p.flow.push(p.sim.t, [p.sim.flow / 1000]); } readouts(p); } }
+  if (playing || redraw || dirty) { for (const p of patients) { if (!shown(p)) continue; if (p.seen && !p.covered) p.foam?.draw(); p.paw.draw(); p.flow.draw(); } redraw = false; }
+  if (dirty) { dirty = false; if (view !== 'play') { if (panel === 'pv') drawLoops(); if (panel === 'eit') drawEit(); if (panel === 'compare') drawCompare(); } }
 }
 
 /* ---------- page ---------- */
@@ -190,10 +223,18 @@ const dark = matchMedia('(prefers-color-scheme: dark)'), theme = () => document.
 const showTheme = () => { $('theme').textContent = theme() === 'dark' ? 'Light mode' : 'Dark mode'; };
 $('theme').onclick = () => { const next = theme() === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = next; try { localStorage.setItem('ards-theme', next); } catch {} showTheme(); };
 dark.addEventListener('change', showTheme);
+const PAGES = ['guide', 'evidence']; let view = null;
+const play = initPlay({ $, el, press, rush,
+  patient: { restart: (c, vent) => { load(patients[0], c, ventFor(START), 8); patients[0].vent = { ...DEFAULT_VENT, ...vent }; patients[0].sim.setVent(vent); describeVent(patients[0]); redraw = true; }, set: vent => { patients[0].vent = { ...DEFAULT_VENT, ...vent }; patients[0].sim.setVent(vent); describeVent(patients[0]); }, breath: () => patients[0].sim.breath },
+  reveal: (c, vent) => { const [a, b] = patients; b.root.hidden = !c; a.title.textContent = c ? 'Your setting' : 'Your patient'; b.title.textContent = 'Target setting'; $('patients').classList.toggle('one', !c); if (c) { load(b, c, ventFor(START), 8); b.vent = { ...DEFAULT_VENT, ...vent }; b.sim.setVent(vent); describeVent(b); } redraw = true; },
+  cover: on => { const p = patients[0]; p.covered = on; p.root.classList.toggle('covered', on); p.shown = -1; readouts(p); redraw = true; } });
 function route() {
-  const id = location.hash.slice(1), view = id === 'evidence' ? 'evidence' : 'simulator'; $('evidence').hidden = view !== 'evidence'; $('simulator').hidden = view !== 'simulator';
-  document.querySelectorAll('[data-view]').forEach(a => a.dataset.view === view ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')); scrollTo(0, 0); redraw = dirty = true;
-  const s = SCENARIOS.find(x => x.id === id); if (view === 'simulator' && (!patients[0].sim || s && s !== scenario)) open(s ?? SCENARIOS[0]);
+  const id = location.hash.slice(1), scene = SCENARIOS.find(x => x.id === id), next = PAGES.includes(id) ? id : scene || id === 'lessons' ? 'lessons' : 'play', from = view; view = next;
+  for (const name of PAGES) $(name).hidden = view !== name; $('simulator').hidden = PAGES.includes(view); if (!PAGES.includes(view)) $('simulator').dataset.view = view;
+  document.querySelectorAll('[data-view-link]').forEach(a => a.dataset.viewLink === view ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')); if (from !== view) scrollTo(0, 0); redraw = dirty = true;
+  if (view === 'play') { scenario = null; turn++; hurry = 0; setSpeed(1); ct(false); play.enter(); }
+  if (view === 'lessons') { play.leave(); for (const p of patients) { p.root.hidden = false; p.title.textContent = `Patient ${p.name}`; } $('patients').classList.remove('one'); if (scene !== scenario || from !== 'lessons' || !scenario) open(scene ?? SCENARIOS[0]); }
 }
+$('more').onclick = () => { const on = $('patients').classList.toggle('all'); $('more').textContent = on ? 'Fewer measurements' : 'More measurements'; $('more').setAttribute('aria-expanded', on); };
 addEventListener('hashchange', route);
 showTheme(); showPlay(); ct(false); route(); requestAnimationFrame(t => { last = t; frame(t); });

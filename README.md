@@ -4,7 +4,7 @@
 
 An educational simulator of ARDS mechanics for trainees, in two pages.
 
-**Lung simulator** (`index.html`, `lab.css`, `src/lab/`). Two patients are ventilated side by side in real time, each with 4,000 lung units drawn as an axial slice. Eight scenarios cover recruitability, excessive PEEP, the baby lung, APRV by recruitability, release time and chest wall, a stiff chest wall and EIT-guided PEEP. Each asks for a prediction, applies the change and explains the result with numbers computed from the model. The Evidence and model tab lists the sources, assumptions and limits.
+**Lung simulator** (`index.html`, `lab.css`, `src/lab/`). The front page is a challenge: the player sets PEEP and tidal volume for five fictional patients, commits, and then sees the lung beside the best setting the model found. Eight lessons apply one change to two patients and cover recruitability, excessive PEEP, the baby lung, APRV by recruitability, release time and chest wall, a stiff chest wall and EIT-guided PEEP. Each lung has 16,000 units drawn as an axial slice. The Guide page explains the terms for students and residents, and the Evidence page gives sources, assumptions and limits.
 
 | File | Contents |
 | --- | --- |
@@ -12,7 +12,8 @@ An educational simulator of ARDS mechanics for trainees, in two pages.
 | `eit.js` | Simulated EIT image and falling PEEP trial |
 | `foam.js`, `shape.js` | WebGL 2 lung picture |
 | `charts.js`, `main.js`, `worker.js` | Charts, page and background computation |
-| `scenarios.js` | Scenario settings and text; `tests/lab.test.mjs` checks the claims |
+| `scenarios.js` | Lesson settings and text; `tests/lab.test.mjs` checks the claims |
+| `cases.js`, `cases.data.js`, `play.js` | Challenge patients, scoring and page logic. Run `node scripts/cases.mjs` after any change to the lung model or the cases; `tests/play.test.mjs` fails if the table is out of date |
 
 **Workbench** (`workbench.html`, `src/app.js`). The original explorer, kept with its lessons, benchmarks and shared links. Its two ARDS lungs double their gas volume at about 4 cmH2O of transpulmonary pressure, whereas the measured value is about 13.5 cmH2O, so the lung simulator is the better teaching page. The rest of this section describes the workbench.
 

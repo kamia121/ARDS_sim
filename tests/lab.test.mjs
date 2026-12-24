@@ -8,7 +8,8 @@ import { SCENARIOS } from '../src/lab/scenarios.js';
 
 const near = (a, b, tol, what) => assert.ok(Math.abs(a - b) <= tol, `${what}: ${a} is not within ${tol} of ${b}`);
 const page = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-const run = id => { const s = SCENARIOS.find(x => x.id === id); return settle(s.patients.map(kind => ({ kind, seed: 7, from: s.from, to: s.to }))); };
+const runs = new Map();
+const run = id => { if (!runs.has(id)) { const s = SCENARIOS.find(x => x.id === id); runs.set(id, settle(s.patients.map(kind => ({ kind, seed: 7, from: s.from, to: s.titrate ? { ...s.to, peep: Math.round(trials[kind].crossing) } : s.to })))); } return runs.get(id); };
 const tests = Object.fromEntries(['high', 'low'].map(k => [k, recruitability(new Lung(k, 7))]));
 const trials = Object.fromEntries(['high', 'low'].map(k => [k, titrate(new Lung(k, 7))]));
 
@@ -30,7 +31,7 @@ test('opening shows hysteresis: more lung is open at 10 cmH2O after 45 than afte
 
 test('results do not depend on the time step, the number of units or the seed', () => {
   const vent = { peep: 12, vt: 6, rr: 20 }, ref = trial(new Lung('high'), vent, 25).breath;
-  const fine = new Sim(new Lung('high'), vent).run(25, .005), many = trial(new Lung('high', 7, 8000), vent, 25).breath, other = trial(new Lung('high', 23), vent, 25).breath;
+  const fine = new Sim(new Lung('high'), vent).run(25, .005), many = trial(new Lung('high', 7, 4000), vent, 25).breath, other = trial(new Lung('high', 23), vent, 25).breath;
   for (const b of [fine, many, other]) { near(b.dp, ref.dp, .5, 'driving pressure'); near(b.openEE, ref.openEE, .03, 'open share'); }
 });
 
@@ -41,7 +42,7 @@ test('the evidence table quotes the model', () => {
   row('Lung opened between 5 and 45 cmH2O', pct(tests.high.ct), pct(tests.low.ct)); row('Lung airless at 45 cmH2O', pct(tests.high.never), pct(tests.low.never));
   row('R/I ratio', tests.high.ri.toFixed(2), tests.low.ri.toFixed(2)); row('PEEP at EIT crossing, cmH2O', trials.high.crossing.toFixed(1), trials.low.crossing.toFixed(1));
   assert.ok(page.includes(`contains ${new Lung('high').n.toLocaleString('en-US')} units`));
-  near(PATIENTS.high.tissue / new Lung('high').n, .4, .05, 'tissue per cell');
+  near(PATIENTS.high.tissue / new Lung('high').n, .1, .02, 'tissue per cell');
 });
 
 /* Each scenario's answer and the claims made in words must hold in the model. */
@@ -70,4 +71,13 @@ test('at the same P high, a stiff chest wall lowers transpulmonary pressure by m
   const [a, b] = run('aprv-wall'); near(a.after.pplat, 28, .2, 'P high reached'); near(b.after.pplat, 28, .2, 'P high reached'); near(b.after.pl + b.after.ppl, b.after.pplat, 1e-9, 'pressures sum');
   assert.ok(b.after.pl < a.after.pl * 2 / 3 && b.after.openEE - b.before.openEE < (a.after.openEE - a.before.openEE) * .6);
 });
-test('scenario text is complete', () => { for (const s of SCENARIOS) { assert.ok(s.choices[s.answer]); const text = s.explain(run(s.id), s.titrate ? [trials.high, trials.low] : null); assert.equal(text.length, 3); assert.ok(!/NaN|undefined/.test(text.join())); } });
+test('scenario text is complete', () => { for (const s of SCENARIOS) { assert.ok(s.choices[s.answer] && s.aim && s.watch); const args = [run(s.id), s.titrate ? [trials.high, trials.low] : null], text = [...s.short(...args), ...s.explain(...args)]; assert.equal(text.length, 6); assert.ok(!/NaN|undefined/.test(text.join())); } });
+
+test('the plain summaries say what the model shows', () => {
+  const [ra, rb] = run('recruitability'); near(ra.after.dp, ra.before.dp, .5, 'driving pressure hardly moves'); assert.ok(rb.before.openEE < .5, 'less than half of the low-recruitability lung is open');
+  const [ea, eb] = run('eit'); assert.ok(eb.after.over < eb.before.over && ea.after.openEE > ea.before.openEE, 'EIT-set PEEP');
+});
+test('the five groups of units account for the whole lung', () => { for (const id of ['release', 'overdistension']) for (const r of run(id)) { const q = r.after.states; near(q.safe + q.over + q.cyclic + q.closed + q.consolidated, 1, 1e-6, 'sum'); near(q.safe + q.over, r.after.openEE, .02, 'open'); near(q.cyclic, r.after.cyclic, 1e-9, 'cyclic'); } });
+test('counting airless neighbours as units change gives the same result as counting them all', () => {
+  const s = new Sim(new Lung('high'), { mode: 'aprv', term: .25 }); s.run(8); const L = s.lung; L.reweigh(); const bin = L.bin.slice(), W = L.W.slice(); L.weigh(); assert.deepEqual(L.bin, bin); W.forEach((w, b) => near(w, L.W[b], 1e-6, 'bin weight'));
+});

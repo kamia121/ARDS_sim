@@ -17,7 +17,7 @@ const VS_FULL = `#version 300 es
 in vec2 corner; out vec2 p; void main(){ p=corner; gl_Position=vec4(corner,0,1); }`;
 const FS_FULL = `#version 300 es
 precision highp float; in vec2 p; out vec4 o;
-uniform sampler2D A,B; uniform vec4 view,rect; uniform float scale,wall,ct,round; uniform vec2 px;
+uniform sampler2D A,B; uniform vec4 view,rect; uniform float scale,wall,ct,round,walls; uniform vec2 px;
 float hash(vec2 v){ return fract(sin(dot(v,vec2(127.1,311.7)))*43758.5453); }
 float noise(vec2 v){ vec2 i=floor(v),f=fract(v); f=f*f*(3.-2.*f); return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y); }
 float outer(float y){ return .3+.92*sqrt(max(0.,1.-y*y)); }
@@ -46,7 +46,7 @@ void main(){
       vec3 tissue=mix(vec3(.54,.18,.18),vec3(.42,.14,.16),n2)*(.82+.36*n1); vec3 dead=mix(vec3(.27,.17,.20),vec3(.21,.14,.175),n2)*(.85+.3*n1);
       vec3 septum=mix(vec3(.45,.20,.19),vec3(.62,.30,.24),n1); float open=step(.5,a.a);
       vec3 f=air(a.r*2.); f=mix(f,vec3(.70,.55,.98),a.b*open*.9); f*=1.10-.42*b.b*b.b; f+=.10*smoothstep(.55,.0,b.b);
-      float edge=smoothstep(.45,.95,same); vec3 openc=mix(septum*.75,f,edge);
+      float edge=smoothstep(.45,.95,same); vec3 openc=mix(septum*.75,f,mix(1.,edge,walls));
       vec3 shut=mix(tissue,dead,step(.5,a.g))*(.86+.14*same);
       lung=mix(shut,openc,open);
     }
@@ -63,43 +63,61 @@ function program(gl, vs, fs, attribs) {
   return { p, u: name => gl.getUniformLocation(p, name) };
 }
 
+/** Inner and outer edge of each lung at 513 heights, because working them out for every unit in every frame is slow. */
+const EDGES = [0, 1].map(side => Float32Array.from({ length: 1028 }, (_, k) => { const y = Math.min(1, (k >> 1) / 256 - 1); return k & 1 ? outer(y) : inner(y, side); }));
 const AREAS = [area(0), area(1)], VIEW = 1.3, ASPECT = 1.19;
 /** Packs unit discs inside the two lungs. Positions persist, so the picture moves continuously with the breath. */
 class Packing {
   constructor(lung) {
-    const n = this.n = lung.n; this.side = lung.side; this.x = new Float32Array(n); this.y = new Float32Array(n); this.r = new Float32Array(n); this.next = new Int32Array(n);
-    for (let i = 0; i < n; i++) [this.x[i], this.y[i]] = place(lung.side[i], lung.h[i], lung.u[i]);
-    this.scale = 1;
+    const n = this.n = lung.n; this.x = new Float32Array(n); this.y = new Float32Array(n); this.r = new Float32Array(n); this.next = new Int32Array(n);
+    // Units are kept in slots ordered by position, so that neighbours in the picture are neighbours in memory.
+    const key = i => lung.side[i] * 1e6 + Math.floor(lung.h[i] * Math.sqrt(n / 2)) * 1e3 + lung.u[i] * 999, keys = Float64Array.from({ length: n }, (_, i) => key(i));
+    this.unit = Uint16Array.from({ length: n }, (_, i) => i).sort((a, b) => keys[a] - keys[b]); this.side = Uint8Array.from(this.unit, i => lung.side[i]);
+    this.unit.forEach((i, k) => { [this.x[k], this.y[k]] = place(lung.side[i], lung.h[i], lung.u[i]); });
+    this.scale = 1; this.pairs = new Uint16Array(n * 16); this.count = this.moved = 0;
   }
-  /** vol: tissue plus gas per unit (mL). */
+  /** vol: tissue plus gas (mL) in each slot. */
   update(vol, iterations) {
     const { n, side, x, y, r, next } = this, sum = [0, 0]; for (let i = 0; i < n; i++) sum[side[i]] += vol[i];
     const scale = Math.min(1.16, Math.max(.9, Math.cbrt((sum[0] + sum[1]) / 3300))), f = scale / this.scale; this.scale = scale;
     const k = [0, 1].map(s => Math.sqrt(AREAS[s] * scale * scale * .94 / Math.PI / sum[s])); let big = 0;
     for (let i = 0; i < n; i++) { r[i] = k[side[i]] * Math.sqrt(vol[i]); if (r[i] > big) big = r[i]; x[i] *= f; y[i] *= f; }
-    const size = 2 * big, G = Math.ceil(3.2 / size), heads = this.heads?.length === G * G ? this.heads : (this.heads = new Int32Array(G * G));
+    this.moved += Math.abs(f - 1) + .1; if (iterations > 9 || !this.count || this.moved > 1) this.pair(big);
+    const { pairs } = this;
     for (let it = 0; it < iterations; it++) {
-      heads.fill(-1); const at = v => Math.min(G - 1, Math.max(0, (v + 1.6) / size | 0));
-      for (let i = 0; i < n; i++) { const c = at(y[i]) * G + at(x[i]); next[i] = heads[c]; heads[c] = i; }
-      for (let i = 0; i < n; i++) {
-        const gx = at(x[i]), gy = at(y[i]);
-        for (let b = Math.max(0, gy - 1); b <= Math.min(G - 1, gy + 1); b++) for (let a = Math.max(0, gx - 1); a <= Math.min(G - 1, gx + 1); a++) for (let j = heads[b * G + a]; j >= 0; j = next[j]) {
-          if (j <= i || side[j] !== side[i]) continue;
-          const dx = x[j] - x[i], dy = y[j] - y[i], d2 = dx * dx + dy * dy, m = r[i] + r[j]; if (d2 >= m * m || d2 === 0) continue;
-          const d = Math.sqrt(d2), push = .25 * (m - d) / d; x[i] -= dx * push; y[i] -= dy * push; x[j] += dx * push; y[j] += dy * push;
-        }
+      if (iterations > 9 && it % 8 === 7) this.pair(big);
+      for (let k = 0, end = this.count; k < end; k += 2) {
+        const i = pairs[k], j = pairs[k + 1], dx = x[j] - x[i], dy = y[j] - y[i], d2 = dx * dx + dy * dy, m = r[i] + r[j]; if (d2 >= m * m || d2 === 0) continue;
+        const d = Math.sqrt(d2), push = .25 * (m - d) / d; x[i] -= dx * push; y[i] -= dy * push; x[j] += dx * push; y[j] += dy * push;
       }
       for (let i = 0; i < n; i++) this.confine(i, scale);
     }
   }
+  /** Lists the pairs close enough to touch within the next few frames, so that each frame visits only those. */
+  pair(big) {
+    const { n, side, x, y, r, next } = this, reach = 1.25, size = 2 * big * reach, G = Math.ceil(3.2 / size), at = v => Math.min(G - 1, Math.max(0, (v + 1.6) / size | 0));
+    const heads = this.heads?.length === G * G ? this.heads : (this.heads = new Int32Array(G * G)); heads.fill(-1); let c = 0;
+    for (let i = 0; i < n; i++) { const q = at(y[i]) * G + at(x[i]); next[i] = heads[q]; heads[q] = i; }
+    for (let b = 0; b < G; b++) for (let a = 0; a < G; a++) for (let i = heads[b * G + a]; i >= 0; i = next[i]) {
+      for (let q = Math.max(0, b - 1); q <= Math.min(G - 1, b + 1); q++) for (let p = Math.max(0, a - 1); p <= Math.min(G - 1, a + 1); p++) for (let j = heads[q * G + p]; j >= 0; j = next[j]) {
+        if (j <= i || side[j] !== side[i]) continue;
+        const dx = x[j] - x[i], dy = y[j] - y[i], m = (r[i] + r[j]) * reach; if (dx * dx + dy * dy >= m * m) continue;
+        if (c + 2 > this.pairs.length) { const more = new Uint16Array(this.pairs.length * 2); more.set(this.pairs); this.pairs = more; }
+        this.pairs[c++] = i; this.pairs[c++] = j;
+      }
+    }
+    this.count = c; this.moved = 0;
+  }
+  /** Keeps a disc inside its lung. */
   confine(i, scale) {
     const s = this.side[i] ? 1 : -1, pad = this.r[i] / scale * .8; let y = this.y[i] / scale, x = this.x[i] / scale * s; const t = .985 - pad * .5;
-    y = Math.max(-t, Math.min(t, y)); const lo = inner(y, this.side[i]) + pad, hi = outer(y) - pad;
+    y = Math.max(-t, Math.min(t, y)); const e = EDGES[this.side[i]], q = (y + 1) * 256, c = q | 0, f = q - c, lo = e[2 * c] + (e[2 * c + 2] - e[2 * c]) * f + pad, hi = e[2 * c + 1] + (e[2 * c + 3] - e[2 * c + 1]) * f - pad;
     x = lo < hi ? Math.max(lo, Math.min(hi, x)) : (lo + hi) / 2; this.x[i] = x * s * scale; this.y[i] = y * scale;
   }
 }
 
 export class Foam {
+  static limit = 2; // most device pixels drawn for each CSS pixel
   constructor(canvas) {
     this.canvas = canvas; const gl = this.gl = canvas.getContext('webgl2', { antialias: false, alpha: false }); if (!gl) throw new Error('WebGL 2 is not available');
     this.cell = program(gl, VS_CELL, FS_CELL, ['corner', 'cell', 'tint', 'id']); this.full = program(gl, VS_FULL, FS_FULL, ['corner']);
@@ -115,7 +133,7 @@ export class Foam {
   }
   setCyclic(ei, ee) { const c = this.cyclic; for (let i = 0; i < c.length; i++) c[i] = ei[i] && !ee[i] ? 1 : 0; }
   resize() {
-    const { gl, canvas } = this, dpr = Math.min(2, devicePixelRatio || 1), W = Math.round(canvas.clientWidth * dpr), H = Math.round(canvas.clientHeight * dpr); if (W === this.W && H === this.H) return;
+    const { gl, canvas } = this, dpr = Math.min(Foam.limit, devicePixelRatio || 1), W = Math.round(canvas.clientWidth * dpr), H = Math.round(canvas.clientHeight * dpr); if (W === this.W && H === this.H) return;
     canvas.width = this.W = W; canvas.height = this.H = H; this.tex?.forEach(t => gl.deleteTexture(t)); if (this.depth) gl.deleteRenderbuffer(this.depth);
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo);
     this.tex = [0, 1].map(k => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, W, H); for (const [a, b] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, a, b); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + k, gl.TEXTURE_2D, t, 0); return t; });
@@ -124,6 +142,7 @@ export class Foam {
   }
   /** Main slice on the left, two round lenses stacked on the right; on a tall canvas the lenses sit below. */
   views() {
+    if (this.W < this.H * 1.3 && this.W > this.H * 1.1) return [{ x: 0, y: 0, w: this.W, h: this.H, view: [0, 0, 1 / VIEW * this.H / this.W, 1 / VIEW], round: 0 }]; // no room for lenses
     const { W, H } = this, wide = W > H * 1.3, h = wide ? Math.min(H, W * .74 / ASPECT) : Math.min(W / ASPECT, H * .72), w = h * ASPECT, d = (wide ? Math.min(H / 2, W - w) : Math.min(H - h, W / 2)) * .94, z = 1 / VIEW, k = this.pack.scale;
     const at = (x, y, w, h, view, round) => ({ x: Math.round(x), y: Math.round(H - y - h), w: Math.round(w), h: Math.round(h), view, round }), cx = w + (W - w) / 2;
     const boxes = wide ? [[cx - d / 2, H / 4 - d / 2], [cx - d / 2, 3 * H / 4 - d / 2]] : [[W / 4 - d / 2, h], [3 * W / 4 - d / 2, h]];
@@ -131,13 +150,13 @@ export class Foam {
   }
   draw() {
     const { gl, lung, pack, buf, vol } = this; if (!lung || !this.canvas.clientWidth) return; this.resize();
-    const tissue = lung.p.tissue / lung.n, { open, bin, strain, v0, kindOf, n } = lung;
-    for (let i = 0; i < n; i++) vol[i] = tissue + (open[i] ? v0[i] * (1 + strain[bin[i]]) : 0);
+    const tissue = lung.p.tissue / lung.n, { open, bin, strain, v0, kindOf, n } = lung, { unit } = pack;
+    for (let q = 0; q < n; q++) { const i = unit[q]; vol[q] = tissue + (open[i] ? v0[i] * (1 + strain[bin[i]]) : 0); }
     pack.update(vol, this.fresh ? 80 : 3); this.fresh = false;
-    for (let i = 0, k = 0; i < n; i++, k += 9) {
-      buf[k] = pack.x[i]; buf[k + 1] = pack.y[i]; buf[k + 2] = pack.r[i] * 1.08; buf[k + 3] = 0;
+    for (let q = 0, k = 0; q < n; q++, k += 9) {
+      const i = unit[q]; buf[k] = pack.x[q]; buf[k + 1] = pack.y[q]; buf[k + 2] = pack.r[q] * 1.08; buf[k + 3] = 0;
       const s = open[i] ? strain[bin[i]] : 0; buf[k + 4] = Math.max(0, Math.min(1, (s + (s > .9 ? this.jitter[i] : 0)) / 2)); buf[k + 5] = kindOf[i] === 2 ? 1 : 0; buf[k + 6] = this.cyclic[i];
-      buf[k + 7] = this.ct ? (vol[i] - tissue) / vol[i] : open[i]; buf[k + 8] = i;
+      buf[k + 7] = this.ct ? (vol[q] - tissue) / vol[q] : open[i]; buf[k + 8] = i;
     }
     const views = this.views();
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo); gl.viewport(0, 0, this.W, this.H); gl.clearColor(0, 0, 0, 0); gl.clearDepth(1); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LESS); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -154,7 +173,9 @@ export class Foam {
     const mean = Math.sqrt((AREAS[0] + AREAS[1]) / n / Math.PI) * pack.scale;
     for (const v of views) {
       gl.viewport(v.x, v.y, v.w, v.h); gl.scissor(v.x, v.y, v.w, v.h); gl.uniform4fv(u('view'), v.view); gl.uniform4f(u('rect'), v.x / this.W, v.y / this.H, v.w / this.W, v.h / this.H);
-      gl.uniform1f(u('wall'), Math.max(.9, mean * v.view[3] * v.h / 2 * (this.ct ? 1 : .2))); gl.uniform1f(u('round'), v.round); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      gl.uniform1f(u('wall'), Math.max(.9, mean * v.view[3] * v.h / 2 * (this.ct ? 1 : .2))); gl.uniform1f(u('round'), v.round);
+      // Walls thinner than a pixel would only tint the lung, so they fade out in small pictures.
+      const radius = mean * v.view[3] * v.h / 2; gl.uniform1f(u('walls'), Math.min(1, Math.max(.12, (radius - 2) / 5))); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     }
     gl.disable(gl.SCISSOR_TEST);
   }

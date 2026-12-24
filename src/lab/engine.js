@@ -1,7 +1,7 @@
 /*
  * Lung mechanics for the lung simulator. Educational, uncalibrated: no patient data were fitted.
  *
- * The lung is `n` parallel units (default 4,000) stacked from ventral (h = 0) to dorsal (h = 1). A unit is open or
+ * The lung is `n` parallel units (default 16,000) stacked from ventral (h = 0) to dorsal (h = 1). A unit is open or
  * closed. Its state follows the virtual-trajectory model of Bates & Irvin (J Appl Physiol 2002;93:705): x moves toward
  * open (1) at a rate proportional to pressure above the unit's opening pressure, and toward closed (0) at a rate
  * proportional to pressure below its closing pressure. That gives hysteresis and time dependence without prescribing
@@ -11,7 +11,7 @@
  * (Chiumello, AJRCCM 2008;178:346), so an open unit reaches strain 1 at a transpulmonary pressure of 13.5 cmH2O and
  * the ARDS lung is stiff only because few units are open.
  */
-export const PBW = 70, UNITS = 4000, LAYERS = 40, BINS = 2 * LAYERS; // each layer has a plain and a stress-raised bin
+export const PBW = 70, UNITS = 16000, LAYERS = 40, BINS = 2 * LAYERS; // each layer has a plain and a stress-raised bin
 export const STRAIN_LIMIT = 1.5; // lower end of the injurious range in healthy pigs, Protti AJRCCM 2011;183:1354
 export const PRESSURE_CEILING = 60; // airway pressure at which a volume-controlled breath is cut off
 export const RISER = 1.6; // stress multiplication where open lung borders airless lung, Cressoni AJRCCM 2014;189:149
@@ -64,8 +64,8 @@ function neighbours({ n, u, h, side }) {
 
 export class Lung {
   constructor(kind = 'high', seed = 7, n = UNITS) {
-    if (!Object.hasOwn(PATIENTS, kind)) throw new RangeError(`Unknown patient: ${kind}`);
-    const p = PATIENTS[kind], random = rng(seed), F = () => new Float32Array(n);
+    if (typeof kind !== 'object' && !Object.hasOwn(PATIENTS, kind)) throw new RangeError(`Unknown patient: ${kind}`);
+    const p = typeof kind === 'object' ? kind : PATIENTS[kind], random = rng(seed), F = () => new Float32Array(n);
     const gauss = () => Math.sqrt(-2 * Math.log(1 - random())) * Math.cos(2 * Math.PI * random());
     Object.assign(this, { kind, seed, n, p, h: F(), u: F(), side: new Uint8Array(n), layer: new Uint8Array(n), bin: new Uint8Array(n), v0: F(), top: F(), tcp: F(), ro: F(), rc: F(), x: F(), open: new Uint8Array(n), kindOf: new Uint8Array(n) });
     this.W = new Float64Array(BINS); this.strain = new Float64Array(BINS); this.g = new Float64Array(BINS);
@@ -86,18 +86,33 @@ export class Lung {
       this.ro[i] = OPEN_RATE * Math.exp(gauss()); this.rc[i] = CLOSE_RATE * Math.exp(gauss());
       if (k === 0) this.x[i] = this.open[i] = 1;
     }
-    this.near = neighbours(this); this.weigh();
+    this.live = Uint16Array.from(this.kindOf.keys()).filter(i => this.kindOf[i] === 1); // the only units that ever change state
+    this.near = neighbours(this); this.airless = new Uint8Array(n); this.flips = [];
+    // users[from[i]] to users[from[i + 1]] are the units that count unit i among their neighbours.
+    const from = this.from = new Uint32Array(n + 2); for (const j of this.near) from[j + 2]++; for (let i = 2; i < n + 2; i++) from[i] += from[i - 1];
+    const users = this.users = new Uint16Array(n * NEAR); this.near.forEach((j, k) => { users[from[j + 1]++] = k / NEAR | 0; });
+    this.weigh();
     this.pa = 5; this.V = 0; this.settle(5);
   }
-  clone() { const c = Object.assign(Object.create(Lung.prototype), this); for (const k of ['x', 'open', 'bin', 'W', 'strain']) c[k] = this[k].slice(); return c; }
+  clone() { const c = Object.assign(Object.create(Lung.prototype), this); for (const k of ['x', 'open', 'bin', 'W', 'strain', 'airless', 'flips', 'was']) c[k] = this[k].slice(); return c; }
   /** Sorts open units into plain and stress-raised bins by how many of their neighbours are airless. */
   weigh() {
-    const { n, near, open, bin, layer, W, v0 } = this; W.fill(0);
+    const { n, near, open, W, v0, airless } = this; W.fill(0); this.flips.length = 0; this.was = open.slice();
     for (let i = 0; i < n; i++) {
       let closed = 0; for (let k = i * NEAR; k < (i + 1) * NEAR; k++) closed += 1 - open[near[k]];
-      bin[i] = 2 * layer[i] + (closed >= 3 ? 1 : 0); if (open[i]) W[bin[i]] += v0[i];
+      airless[i] = closed; this.rebin(i); if (open[i]) W[this.bin[i]] += v0[i];
     }
     this.stale = 0;
+  }
+  rebin(i) { this.bin[i] = 2 * this.layer[i] + (this.airless[i] >= 3 ? 1 : 0); }
+  /** The same result as weigh, visiting only the units next to one that has just opened or closed. */
+  reweigh() {
+    const { flips, from, users, was, open, airless, bin, W, v0 } = this;
+    for (const i of flips) {
+      const d = was[i] - open[i]; if (!d) continue; was[i] = open[i]; // a unit that opened and closed again has changed nothing
+      for (let k = from[i]; k < from[i + 1]; k++) { const j = users[k], old = bin[j]; airless[j] += d; this.rebin(j); if (open[j] && bin[j] !== old) { W[old] -= v0[j]; W[bin[j]] += v0[j]; } }
+    }
+    flips.length = 0; this.stale = 0;
   }
   pleural(V = this.V) { return this.p.ppl0 + this.p.ecw * (V - this.p.vref) / 1000; }
   /** Static gas volume at airway pressure P with the present set of open units. */
@@ -121,17 +136,17 @@ export class Lung {
   }
   /** Advance opening and closing by dt at the present pressures. */
   recruit(dt) {
-    const { n, bin, top, tcp, ro, rc, x, open, v0, W, g } = this, base = this.pa - this.pleural(); let changed = false;
-    for (let i = 0; i < n; i++) {
-      const t = base - g[bin[i]];
-      if (t > top[i]) { if (x[i] < 1 && (x[i] += dt * ro[i] * (t - top[i])) >= 1) { x[i] = 1; if (!open[i]) { open[i] = 1; W[bin[i]] += v0[i]; changed = true; } } }
-      else if (t < tcp[i]) { if (x[i] > 0 && (x[i] -= dt * rc[i] * (tcp[i] - t)) <= 0) { x[i] = 0; if (open[i]) { open[i] = 0; W[bin[i]] -= v0[i]; changed = true; } } }
+    const { live, flips, bin, top, tcp, ro, rc, x, open, v0, W, g } = this, base = this.pa - this.pleural(); let changed = false;
+    for (let k = 0; k < live.length; k++) {
+      const i = live[k], t = base - g[bin[i]];
+      if (t > top[i]) { if (x[i] < 1 && (x[i] += dt * ro[i] * (t - top[i])) >= 1) { x[i] = 1; if (!open[i]) { open[i] = 1; W[bin[i]] += v0[i]; flips.push(i); changed = true; } } }
+      else if (t < tcp[i]) { if (x[i] > 0 && (x[i] -= dt * rc[i] * (tcp[i] - t)) <= 0) { x[i] = 0; if (open[i]) { open[i] = 0; W[bin[i]] -= v0[i]; flips.push(i); changed = true; } } }
     }
     return changed;
   }
   /** Gas flow in mL/s for dt seconds. */
-  step(flow, dt) { this.V = Math.max(1, this.V + flow * dt); this.solve(); if (this.recruit(dt)) this.stale += dt; if (this.stale > .1) { this.weigh(); this.solve(); } }
-  hold(P, seconds, dt = .02) { for (let t = 0; t < seconds; t += dt) { this.settle(P); this.recruit(dt); this.weigh(); } this.settle(P); }
+  step(flow, dt) { this.V = Math.max(1, this.V + flow * dt); this.solve(); if (this.recruit(dt)) this.stale += dt; if (this.stale > .1) { this.reweigh(); this.solve(); } }
+  hold(P, seconds, dt = .02) { for (let t = 0; t < seconds; t += dt) { this.settle(P); this.recruit(dt); this.reweigh(); } this.settle(P); }
   openFraction() { let s = 0; for (let i = 0; i < this.n; i++) s += this.open[i]; return s / this.n; }
   openV0() { let s = 0; for (const w of this.W) s += w; return s; }
   unitGas(out = new Float32Array(this.n)) { for (let i = 0; i < this.n; i++) out[i] = this.open[i] ? this.v0[i] * (1 + this.strain[this.bin[i]]) : 0; return out; }
@@ -183,16 +198,20 @@ export class Sim {
   endInspiration() {
     const L = this.lung; let over = 0, v0 = 0, sum = 0;
     for (let b = 0; b < BINS; b++) { v0 += L.W[b]; sum += L.W[b] * L.strain[b]; over += L.W[b] * overShare(L.strain[b]); }
-    this.ei = { V: L.V, p: L.pa, ppl: L.pleural(), open: L.open.slice(), gas: L.unitGas(), v0, strain: sum / v0, over: over / v0, strains: L.strain.slice() };
+    this.ei = { V: L.V, p: L.pa, ppl: L.pleural(), open: L.open.slice(), bin: L.bin.slice(), gas: L.unitGas(), v0, strain: sum / v0, over: over / v0, strains: L.strain.slice() };
     this.phase = 'exp'; this.tp = 0; this.peak = 0; this.last = Infinity;
   }
   endBreath() {
     const L = this.lung, { ee, ei } = this, period = this.t - ee.t; let cyclic = 0;
     for (let i = 0; i < L.n; i++) if (ei.open[i] && !L.open[i]) cyclic++;
+    // Every unit falls in one of five groups: open and within its strain limit, open past it, opening and closing, closed, or consolidated.
+    const states = { safe: 0, over: 0, cyclic: cyclic / L.n, closed: 0, consolidated: 0 };
+    for (let i = 0; i < L.n; i++) if (ei.open[i]) { if (L.open[i]) { const o = overShare(ei.strains[ei.bin[i]]); states.over += o; states.safe += 1 - o; } } else states[L.kindOf[i] === 2 ? 'consolidated' : 'closed']++;
+    for (const k of ['safe', 'over', 'closed', 'consolidated']) states[k] /= L.n;
     const vt = ei.V - L.V, dp = ei.p - L.pa;
     this.breath = {
       mode: this.breathMode, period, rr: 60 / period, tlow: this.tp, vt, vtkg: vt / PBW, pplat: ei.p, pee: L.pa, dp, crs: dp > .1 ? vt / dp : NaN, ppl: ei.ppl, pl: ei.p - ei.ppl,
-      eelv: L.V, eilv: ei.V, openEE: L.openFraction(), openEI: ei.open.reduce((a, b) => a + b, 0) / L.n, cyclic: cyclic / L.n,
+      eelv: L.V, eilv: ei.V, openEE: L.openFraction(), openEI: ei.open.reduce((a, b) => a + b, 0) / L.n, cyclic: cyclic / L.n, states,
       // Dynamic strain is tidal, static strain is what end-expiratory pressure holds; both relative to the open lung's resting volume.
       dynamic: vt / ei.v0, static: ei.strain - vt / ei.v0, strain: ei.strain, over: ei.over,
       fill: ei.V / (ei.v0 * (1 + STRAIN_MAX)), // end-inspiratory gas as a share of the most the open lung can hold

@@ -28,8 +28,9 @@ main{max-width:1500px;margin:auto;padding:14px 20px 48px}
 .choices .right{background:#25705f;border-color:#25705f;color:#fff;opacity:1}
 .choices .wrong{border-color:var(--accent);opacity:1;text-decoration:line-through}
 .primary{background:var(--accent-fill,#b8431a);border-color:#b8431a;color:#fff;font-weight:600}
-.answer{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 32px;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);padding:14px 0;margin-bottom:14px}
-.answer p{margin:0;max-width:74ch}
+.answer{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 32px;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);padding:14px 0;margin-bottom:14px}
+.choices + .note{margin:10px 0 0}
+.answer p{margin:0;max-width:78ch}
 table{border-collapse:collapse;font-size:14px;width:100%;max-width:900px;align-self:start}
 caption{text-align:left;color:var(--muted);padding-bottom:6px}
 th,td{text-align:right;padding:5px 8px;border-bottom:1px solid var(--rule);font-variant-numeric:tabular-nums}
@@ -42,10 +43,10 @@ tbody th{font-weight:400}
 .seg{display:flex}
 .seg button{flex:1;padding:6px 4px;font-size:13px;margin-left:-1px}
 .seg button:first-child{margin-left:0}
-#controls{display:grid;gap:12px}
-#controls label{display:grid;grid-template-columns:1fr auto;font-size:14px}
-#controls output{font:500 14px "IBM Plex Mono",monospace}
-#controls input{grid-column:1/-1;width:100%;margin:6px 0 0;accent-color:var(--trace-paw);min-height:22px}
+#controls,#play-controls{display:grid;gap:14px}
+#controls label,#play-controls label{display:grid;grid-template-columns:1fr auto;font-size:14px}
+#controls output,#play-controls output{font:500 14px "IBM Plex Mono",monospace}
+#controls input,#play-controls input{grid-column:1/-1;width:100%;margin:6px 0 0;accent-color:var(--trace-paw);min-height:22px}
 .patients{display:grid;grid-template-columns:1fr 1fr;gap:16px;min-width:0}
 .patient{min-width:0;background:var(--mon-bg);color:var(--mon-text);border-top:3px solid var(--p)}
 .patient header{display:flex;gap:10px;align-items:center;padding:8px 10px}
@@ -67,20 +68,24 @@ tbody th{font-weight:400}
 .legend .ramp{width:84px;background:linear-gradient(90deg,#4a859e,#94c9d9 53%,#f2c254 78%,#e64d2b)}
 
 .panels{margin-top:22px;border-top:1px solid var(--rule)}
-.tabs{display:flex;gap:4px;margin-bottom:12px;overflow-x:auto}
+.tabs{display:flex;flex-wrap:wrap;gap:0 4px;margin-bottom:12px}
 .tabs button{background:none;border:0;border-bottom:2px solid transparent;color:var(--muted);white-space:nowrap}
 .tabs button[aria-selected=true]{color:var(--ink);border-color:var(--accent)}
 .chart{display:block;width:100%;background:var(--mon-bg)}
 .tall{height:340px;max-width:900px}
 .pair{display:grid;grid-template-columns:1fr 1fr;gap:16px}
-.eit{background:var(--mon-bg);color:var(--mon-text);border-top:3px solid var(--p);padding:10px;display:grid;grid-template-columns:150px minmax(0,1fr);gap:10px 14px}
+.eit{background:var(--mon-bg);color:var(--mon-text);border-top:3px solid var(--p);padding:10px;min-width:0}
+.eit h3{margin:0 0 6px;font-size:1.05rem;color:var(--p)}
+.eit h4{margin:0 0 4px;font-size:13px;font-weight:500;line-height:1.25}
+.eit p{margin:10px 0;font-size:14px}
 .eit figure{margin:0}
 .eit figcaption{font-size:12px;color:var(--mon-axis);line-height:1.35}
-.eit .map{display:block;width:150px;height:130px}
-.eit .chart{height:250px}
-.eit .wide{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;font-size:13px}
+.eit .map{display:block;width:100%;max-width:190px;aspect-ratio:1.15}
+.eit .chart{height:290px}
+.eit .buttons{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .eit button{background:var(--mon-panel);color:var(--mon-text);border-color:var(--mon-border)}
-.eit .maps{display:grid;gap:8px;align-content:start}
+.eit .maps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:end}
+.eit figcaption{min-height:2.7em;margin-top:4px}
 .note{font-size:13px;color:var(--muted);max-width:92ch}
 
 article{max-width:74ch;font-size:16px;line-height:1.6}
@@ -90,6 +95,59 @@ article p{margin:0 0 12px}
 .scope{border-block:1px solid var(--rule);padding:10px 0}
 .scroll{overflow-x:auto;margin-bottom:14px}
 
-@media(max-width:1150px){.reads{grid-template-columns:repeat(2,1fr)}.eit{grid-template-columns:minmax(0,1fr)}.eit .maps{grid-template-columns:1fr 1fr}}
-@media(max-width:900px){.bench{grid-template-columns:1fr}#controls{grid-template-columns:1fr 1fr}.legend{margin-left:0}.answer{grid-template-columns:1fr}}
+[data-view=play] .lessons-only,[data-view=lessons] .play-only{display:none!important}
+h1{font-size:1.9rem;line-height:1.2;margin:8px 0 8px}
+.intro{max-width:78ch;font-size:16px}
+.intro p{margin:0 0 10px}
+p.intro{margin:0 0 12px}
+#aim{font-size:16px}
+.status{display:flex;align-items:center;gap:14px;border-top:1px solid var(--rule);padding-top:12px;margin-top:4px}
+#dots{display:flex;gap:6px;flex:1}
+#dots i{width:12px;height:12px;border-radius:50%;border:1px solid var(--muted)}
+#dots .now{border-width:3px;border-color:var(--ink)}
+#dots .good{background:#25705f;border-color:#25705f}
+#dots .poor{background:#b8431a;border-color:#b8431a}
+#story{font:500 1.2rem/1.35 "Source Serif 4",Georgia,serif;margin:8px 0 4px}
+#task{margin:0 0 12px;max-width:84ch}
+#verdict{border:1px solid var(--rule);border-left:5px solid var(--accent);padding:12px 16px;margin:0 0 14px;scroll-margin:8px}
+#verdict h2{margin:0 0 6px;font-size:1.35rem}
+#verdict p{margin:0 0 8px;max-width:80ch}
+#results td{white-space:nowrap}
+#end{margin-bottom:20px}
+#end p{max-width:78ch}
+[data-phase=end] ~ .bench,[data-phase=end] ~ .legend,[data-phase=end] ~ .where,[data-phase=shown] ~ .bench .vent .act,[data-phase=shown] ~ .bench #tried-table{display:none}
+#play-controls small{grid-column:1/-1;font-size:12.5px;line-height:1.35;color:var(--muted)}
+.vent .act{margin:14px 0}
+#lock{flex:1;min-height:44px}
+#tried-table{font-size:13px}
+#tried th{width:62px;padding:3px 6px 3px 0;white-space:nowrap}
+#tried td{text-align:left;padding:3px 0;white-space:nowrap}
+#tried i{display:inline-block;height:9px;background:var(--trace-paw);margin-right:7px;max-width:calc(100% - 40px)}
+#tried .now{font-weight:600}
+.patients.one{grid-template-columns:minmax(0,1fr)}
+.one .lung{aspect-ratio:1.9;max-height:56vh}
+.stage{position:relative}
+.covered .stage::after{content:"The lung is hidden. Use the pressures.";position:absolute;inset:0;display:grid;place-items:center;text-align:center;background:var(--mon-panel);color:var(--mon-axis);font-size:16px;padding:20px}
+.covered .states{display:none}
+.states{display:flex;height:26px;margin:0 10px 10px;background:#000}
+.states i{display:block;overflow:hidden;font:500 12px/26px "IBM Plex Mono",monospace;text-align:center;color:#0d1110;transition:width .25s}
+.states .safe{background:#83bccd}.states .over{background:#e8793f}.states .cyclic{background:#b38cfa}.states .closed{background:#8a3234;color:#f3e6e4}.states .consolidated{background:#3f2a33;color:#d9c9cf}
+[data-view=play] .lesson-read,[data-view=play] .extra,.patients:not(.all) .extra,[data-view=play] .flow,[data-view=play] .patient select{display:none}
+.rush .patient header::after{content:"Time running fast";font-size:12px;color:var(--mon-axis);margin-left:auto}
+#more{margin-top:12px}
+.where{margin:8px 0 0 252px}
+.compare{border-top:3px solid var(--p);padding-top:8px;min-width:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 10px;align-items:center;align-content:start}
+.compare h3,.compare table{grid-column:1/-1;margin:0}
+.compare .states{margin:0}
+.compare .moved{font-weight:600}
+.check{display:flex;gap:8px;align-items:flex-start;margin:12px 0 0;font-size:14px;max-width:92ch}
+.check input{width:20px;height:20px;flex:none;margin:0}
+.answer .lead{grid-column:1/-1;font:500 1.15rem/1.4 "Source Serif 4",Georgia,serif}
+.answer details{grid-column:1/-1}
+summary{cursor:pointer;color:var(--link);padding:6px 0}
+.answer details p{margin:0 0 10px}
+.terms dt{font-weight:600;margin-top:10px}
+.terms dd{margin:0}
+@media(max-width:1150px){.reads{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:900px){.bench{grid-template-columns:1fr}.legend,.where{margin-left:0}.patients{order:-2}.answer{order:-1}.one .lung{aspect-ratio:1.25;max-height:none}#play-controls{grid-template-columns:1fr 1fr}.answer{grid-template-columns:1fr}}
 @media(max-width:620px){main{padding:12px 12px 40px}.masthead{padding:8px 12px 0;justify-content:space-between}.masthead nav{order:3;flex-basis:100%}.patients,.pair{grid-template-columns:1fr}.lung{aspect-ratio:.86}}
