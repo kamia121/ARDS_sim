@@ -22,7 +22,7 @@ export const strainAt = p => p >= 0 ? STRAIN_MAX * (1 - Math.exp(-p / K)) : -COL
 /** Share of units at this strain that are past their own limit; limits vary around STRAIN_LIMIT with an SD of about 0.15. */
 export const overShare = strain => 1 / (1 + Math.exp(-(strain - STRAIN_LIMIT) / .083));
 const stressed = (t, level) => level && t > 0 ? t * RISER : t;
-const strainSlope = p => p >= 0 ? SLOPE0 * Math.exp(-p / K) : SLOPE0 * Math.exp(p * SLOPE0 / COLLAPSED);
+export const strainSlope = p => p >= 0 ? SLOPE0 * Math.exp(-p / K) : SLOPE0 * Math.exp(p * SLOPE0 / COLLAPSED);
 
 /*
  * stable / recruitable / the rest consolidated, as fractions of units.
@@ -37,7 +37,8 @@ export const PATIENTS = {
   healthy: { name: 'Healthy lung', stable: .97, recruitable: .03, v0: 2000, tissue: 900, ppl0: 0, vref: 2000, ecw: 6, gradient: 4 }
 };
 export const DEFAULT_VENT = { mode: 'vc', peep: 8, vt: 6, rr: 20, ie: 1 / 3, phigh: 28, plow: 0, thigh: 5, term: .75 };
-const RESISTANCE = 12, VALVE = .04, PAUSE = .3, TOP_MEAN = 11, TOP_SD = 5, TCP_MEAN = 3, TCP_SD = 3, OPEN_RATE = 1, CLOSE_RATE = 1;
+export const RESISTANCE = 12; // cmH2O per L/s, airway opening to alveoli
+const VALVE = .04, PAUSE = .3, TOP_MEAN = 11, TOP_SD = 5, TCP_MEAN = 3, TCP_SD = 3, OPEN_RATE = 1, CLOSE_RATE = 1;
 
 export function rng(seed) {
   let s = seed >>> 0;
@@ -94,7 +95,7 @@ export class Lung {
     this.weigh();
     this.pa = 5; this.V = 0; this.settle(5);
   }
-  clone() { const c = Object.assign(Object.create(Lung.prototype), this); for (const k of ['x', 'open', 'bin', 'W', 'strain', 'airless', 'flips', 'was']) c[k] = this[k].slice(); return c; }
+  clone() { const c = Object.assign(Object.create(Lung.prototype), this); for (const k of ['x', 'open', 'bin', 'W', 'strain', 'airless', 'flips', 'was', 'g']) c[k] = this[k].slice(); return c; }
   /** Sorts open units into plain and stress-raised bins by how many of their neighbours are airless. */
   weigh() {
     const { n, near, open, W, v0, airless } = this; W.fill(0); this.flips.length = 0; this.was = open.slice();
@@ -170,25 +171,25 @@ export class Sim {
   start() {
     const L = this.lung;
     this.ee = { V: L.V, p: L.pa, open: L.open.slice(), gas: L.unitGas(), v0: L.openV0(), t: this.t };
-    this.work = 0; this.vin = 0; this.loop = []; this.limited = false; this.breathMode = this.vent.mode;
+    this.work = 0; this.vin = 0; this.loop = []; this.trace = []; this.limited = false; this.breathMode = this.vent.mode;
   }
   tick(dt = .01) {
-    const L = this.lung, v = this.vent, aprv = this.breathMode === 'aprv'; let flow;
+    const L = this.lung, v = this.vent, aprv = this.breathMode === 'aprv', R = L.resistance ?? RESISTANCE; let flow;
     if (this.phase === 'insp') {
-      if (aprv) { this.paw += (v.phigh - this.paw) * (1 - Math.exp(-dt / VALVE)); flow = (this.paw - L.pa) / RESISTANCE * 1000; }
+      if (aprv) { this.paw += (v.phigh - this.paw) * (1 - Math.exp(-dt / VALVE)); flow = (this.paw - L.pa) / R * 1000; }
       else {
         const ti = 60 / v.rr * v.ie, active = Math.max(.2, ti - PAUSE);
         if (L.pa >= PRESSURE_CEILING) this.limited = true;
-        flow = this.tp < active - 1e-9 && !this.limited ? v.vt * PBW / active : 0; this.paw = L.pa + flow / 1000 * RESISTANCE;
+        flow = this.tp < active - 1e-9 && !this.limited ? v.vt * PBW / active : 0; this.paw = L.pa + flow / 1000 * R;
       }
     } else {
       const target = aprv ? v.plow : v.peep;
-      this.paw += (target - this.paw) * (1 - Math.exp(-dt / VALVE)); flow = (this.paw - L.pa) / RESISTANCE * 1000;
+      this.paw += (target - this.paw) * (1 - Math.exp(-dt / VALVE)); flow = (this.paw - L.pa) / R * 1000;
       this.peak = Math.max(this.peak, -flow);
     }
     const before = L.V; L.step(flow, dt); const dV = L.V - before;
     if (this.phase === 'insp' && dV > 0) { this.work += this.paw * dV / 1000; this.vin += dV; }
-    this.flow = flow; this.t += dt; this.tp += dt; this.loop.push([this.paw, L.V / 1000]);
+    this.flow = flow; this.t += dt; this.tp += dt; this.loop.push([this.paw, L.V / 1000]); if (L.P) this.trace.push([this.t - this.ee.t, this.paw, ...L.P]);
     if (this.phase === 'insp') { if (this.tp >= (aprv ? v.thigh : 60 / v.rr * v.ie) - 1e-9) this.endInspiration(); }
     else {
       const done = aprv ? (this.tp > .08 && -flow <= this.peak * v.term && -flow < this.last) || this.tp > 3 : this.tp >= 60 / v.rr * (1 - v.ie) - 1e-9;
@@ -198,7 +199,7 @@ export class Sim {
   endInspiration() {
     const L = this.lung; let over = 0, v0 = 0, sum = 0;
     for (let b = 0; b < BINS; b++) { v0 += L.W[b]; sum += L.W[b] * L.strain[b]; over += L.W[b] * overShare(L.strain[b]); }
-    this.ei = { V: L.V, p: L.pa, ppl: L.pleural(), open: L.open.slice(), bin: L.bin.slice(), gas: L.unitGas(), v0, strain: sum / v0, over: over / v0, strains: L.strain.slice() };
+    this.ei = { V: L.V, p: L.pa, ppl: L.pleural(), open: L.open.slice(), bin: L.bin.slice(), gas: L.unitGas(), v0, strain: sum / v0, over: over / v0, strains: L.strain.slice(), held: L.P && Array.from(L.P) };
     this.phase = 'exp'; this.tp = 0; this.peak = 0; this.last = Infinity;
   }
   endBreath() {
@@ -218,7 +219,7 @@ export class Sim {
       power: .098 * 60 / period * this.work, minute: 60 / period * vt / 1000,
       limited: this.limited, meanPaw: this.loop.reduce((a, p) => a + p[0], 0) / this.loop.length
     };
-    this.lastEE = { gas: L.unitGas(), open: L.open.slice() }; this.lastEI = ei; this.lastLoop = this.loop; this.breaths++;
+    this.lastEE = { gas: L.unitGas(), open: L.open.slice() }; this.lastEI = ei; this.lastLoop = this.loop; if (L.P) { this.lastTrace = this.trace; this.breath.trapped = Array.from(L.P); this.breath.held = this.ei.held; this.breath.holdPee = L.occluded(); this.breath.openRegions = L.openByRegion(); } this.breaths++;
     this.phase = 'insp'; this.tp = 0; this.start();
   }
   run(breaths, dt = .01) { const stop = this.breaths + breaths; while (this.breaths < stop) this.tick(dt); return this.breath; }

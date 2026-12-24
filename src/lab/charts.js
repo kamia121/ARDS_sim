@@ -321,3 +321,33 @@ export function drawTitration(canvas, { peep = [], collapse = [], over = [], tru
   g.setLineDash([]);
   g.globalAlpha = 1;
 }
+
+/* ---------- regional pressure during the breath out ---------- */
+
+const REGION_COLORS = ['#f0c066', '#8fd0a4', '#6fb1e6', '#c39bf2'];
+
+/** rows: [seconds from the start of the breath out, airway pressure, then one pressure for each region]. faint marks regions with almost no open lung. */
+export function drawRegions(canvas, { rows = [], names = [], faint = [] } = {}) {
+  const c = setup(canvas);
+  if (!c || rows.length < 2) return;
+  const { g, w, h, th } = c;
+  text(g, fit(g, 'Pressure in each region (cmH2O)', w - 4), 2, 8, th.axis);
+  const series = [{ name: 'Airway', color: th.axis, dash: [4, 3] }, ...names.map((name, r) => ({ name: faint[r] ? `${name} (almost no open lung)` : name, color: REGION_COLORS[r], faint: faint[r] }))];
+  let kx = 2, key = 1;
+  for (const s of series) {
+    const need = width(g, s.name) + 24; if (kx > 2 && kx + need > w) { kx = 2; key++; }
+    const y = HEAD + key * 15 - 6; g.globalAlpha = s.faint ? 0.45 : 1; g.setLineDash(s.dash ?? []); line(g, kx, y, kx + 18, y, s.color, 2); g.setLineDash([]); g.globalAlpha = 1; text(g, s.name, kx + 23, y, th.text); kx += need + 12;
+  }
+  const top = HEAD + key * 15 + 10, bottom = h - 30, right = w - 8, lo = rows[0][0], hi = rows.at(-1)[0];
+  const yMax = Math.max(20, Math.ceil(Math.max(...rows.flatMap(r => r.slice(1))) / 5) * 5);
+  const left = yAxis(g, th, { lo: 0, hi: yMax, top, bottom, right });
+  const X = t => left + (t - lo) / (hi - lo) * (right - left), Y = p => bottom - Math.max(0, p) / yMax * (bottom - top);
+  const step = stepFor(hi - lo, right - left, 48);
+  for (const t of ticks(lo, hi, step)) { line(g, X(t), bottom, X(t), bottom + 3, th.axis); text(g, String(t), X(t), bottom + 10, th.axis, 'center'); }
+  text(g, 'Seconds from the start of the breath out', right, h - 7, th.axis, 'right');
+  series.forEach((s, k) => {
+    g.globalAlpha = s.faint ? 0.45 : 1; g.setLineDash(s.dash ?? []); g.strokeStyle = s.color; g.lineWidth = 2; g.beginPath();
+    rows.forEach((r, j) => (j ? g.lineTo(X(r[0]), Y(r[k + 1])) : g.moveTo(X(r[0]), Y(r[k + 1])))); g.stroke();
+  });
+  g.setLineDash([]); g.globalAlpha = 1;
+}

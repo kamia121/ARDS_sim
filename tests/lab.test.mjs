@@ -9,7 +9,7 @@ import { SCENARIOS } from '../src/lab/scenarios.js';
 const near = (a, b, tol, what) => assert.ok(Math.abs(a - b) <= tol, `${what}: ${a} is not within ${tol} of ${b}`);
 const page = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const runs = new Map();
-const run = id => { if (!runs.has(id)) { const s = SCENARIOS.find(x => x.id === id); runs.set(id, settle(s.patients.map(kind => ({ kind, seed: 7, from: s.from, to: s.titrate ? { ...s.to, peep: Math.round(trials[kind].crossing) } : s.to })))); } return runs.get(id); };
+const run = id => { if (!runs.has(id)) { const s = SCENARIOS.find(x => x.id === id); runs.set(id, settle(s.patients.map(kind => ({ kind, seed: 7, regional: s.regional, from: s.from, to: s.titrate ? { ...s.to, peep: Math.round(trials[kind].crossing) } : s.to })))); } return runs.get(id); };
 const tests = Object.fromEntries(['high', 'low'].map(k => [k, recruitability(new Lung(k, 7))]));
 const trials = Object.fromEntries(['high', 'low'].map(k => [k, titrate(new Lung(k, 7))]));
 

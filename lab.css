@@ -151,3 +151,4 @@ summary{cursor:pointer;color:var(--link);padding:6px 0}
 @media(max-width:1150px){.reads{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:900px){.bench{grid-template-columns:1fr}.legend,.where{margin-left:0}.patients{order:-2}.answer{order:-1}.one .lung{aspect-ratio:1.25;max-height:none}#play-controls{grid-template-columns:1fr 1fr}.answer{grid-template-columns:1fr}}
 @media(max-width:620px){main{padding:12px 12px 40px}.masthead{padding:8px 12px 0;justify-content:space-between}.masthead nav{order:3;flex-basis:100%}.patients,.pair{grid-template-columns:1fr}.lung{aspect-ratio:.86}}
+@media (min-width:901px){#scenarios{flex-wrap:wrap;overflow:visible}}

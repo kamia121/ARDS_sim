@@ -93,6 +93,23 @@ export const SCENARIOS = [
     ]
   },
   {
+    id: 'aprv-regions', name: 'APRV: trapped pressure', patients: ['high', 'low'], regional: true, panel: 'regions', from: vc(10), to: aprv(), action: 'Change to APRV',
+    aim: 'A short release in APRV traps pressure in the lung, and this auto-PEEP keeps the lung open. The ventilator shows us one number for it, but the lung is heterogeneous.',
+    setup: 'Both patients start on volume control with PEEP 10, and every region of the lung empties to about the same pressure. In this lesson, each of four regions from front to back can fill and empty at its own speed.',
+    question: 'We change to APRV with a P low of 0. Where is the least pressure left at the end of the release?', choices: ['The front', 'It is the same everywhere', 'The back'], answer: 2,
+    watch: 'Watch the lines under “Regions.” They stay together on volume control and spread apart during the short release.',
+    short: ([a, b]) => [
+      `The back of the lung kept the least pressure. In patient A, ${f1(a.after.trapped[3])} cmH2O was left at the back and ${f1(a.after.trapped[0])} cmH2O at the front, while an expiratory hold would show ${f1(a.after.holdPee)} cmH2O.`,
+      `The back emptied faster because less of it was open. A small amount of open lung loses its pressure quickly, and the release ended before the front could catch up. In patient B, very little lung was open behind the front half, and the middle back region kept only ${f1(b.after.trapped[2])} cmH2O.`,
+      'The back is the part of the lung that needs the most pressure to stay open, so one auto-PEEP number may be falsely reassuring. This is a prediction of the model, and it only partly agrees with measurements in patients.'
+    ],
+    explain: ([a, b]) => [
+      `At the end of the release, the pressures from front to back were ${a.after.trapped.map(f1).join(', ')} cmH2O in patient A. In patient B, they were ${b.after.trapped.slice(0, 3).map(f1).join(', ')} cmH2O in the first three regions, and the back region had almost no open lung (${pct(b.after.openRegions[3])}). On volume control at PEEP 10, the regions of patient A differed by ${f1(Math.max(...a.before.trapped) - Math.min(...a.before.trapped))} cmH2O because the breath out lasted long enough for all of them to empty.`,
+      'All four regions have the same airway resistance, and half of the total resistance is placed in the shared central airway. Both are assumptions, as we did not find a study that measured regional resistance in ARDS. The differences come from how much lung is open in each region and how far it is stretched.',
+      'We compared the model with a study of 20 patients with ARDS, in whom EIT showed that the back of the lung filled more slowly than the front and emptied faster at PEEP 0, 8 and 15 (Pulletz 2012). The highly recruitable lung matched the slow filling at all three levels but matched the fast emptying only at PEEP 0. The lung with low recruitability matched the fast emptying at all three levels and did not match the slow filling. This lesson should be interpreted cautiously for that reason.'
+    ]
+  },
+  {
     id: 'aprv-wall', name: 'APRV: chest wall', patients: ['high', 'wall'], from: vc(10), to: aprv(), action: 'Change to APRV 28/0',
     aim: 'The ventilator has to move both the lung and the chest wall. When the chest wall is stiff, less of the pressure reaches the lung.',
     setup: 'Both patients have the same lung, but patient B has a stiff chest wall. We change both to APRV with the same P high of 28 cmH2O.',

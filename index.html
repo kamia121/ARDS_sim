@@ -81,6 +81,7 @@
     <div class="tabs" role="tablist" aria-label="Measurements">
       <button type="button" role="tab" id="t-pv" aria-controls="p-pv">Pressure and volume</button>
       <button type="button" role="tab" id="t-compare" aria-controls="p-compare">Before and after</button>
+      <button type="button" role="tab" id="t-regions" aria-controls="p-regions" hidden>Regions</button>
       <button type="button" role="tab" id="t-eit" aria-controls="p-eit">EIT</button>
       <button type="button" role="tab" id="t-tests" aria-controls="p-tests">Recruitability tests</button>
     </div>
@@ -89,6 +90,10 @@
       <p class="note">Each loop is one breath. A taller loop is a larger breath, and a loop that reaches further to the right needs more pressure. The dashed lines mark the most gas that the open lung can hold. A baby lung has a low ceiling, and a loop close to that ceiling means that the patient is breathing near total lung capacity.</p>
     </div>
     <div role="tabpanel" id="p-compare" aria-labelledby="t-compare" hidden><p class="note" id="compare-note"></p><div id="compare" class="pair"></div><p class="note">Each bar is the whole lung at the last breath. The colors match the key above, with orange for overdistended lung.</p></div>
+    <div role="tabpanel" id="p-regions" aria-labelledby="t-regions" hidden>
+      <div class="pair" id="regions"></div>
+      <p class="note">Each line is the pressure inside one region of the lung during the breath out, from the front of the chest to the back. The dashed line is the pressure that the ventilator applies at the airway. We cannot measure the pressure inside each region at the bedside.</p>
+    </div>
     <div role="tabpanel" id="p-eit" aria-labelledby="t-eit" hidden>
       <div class="pair" id="eit"></div>
       <label class="check"><input type="checkbox" id="truth"> Show how much of the lung is truly collapsed or overdistended (dashed lines). A real EIT device cannot measure this.</label>
@@ -145,7 +150,7 @@
     <p>The brief release lets gas out and clears carbon dioxide. We keep it short so that the areas that have just opened do not have time to collapse again.</p>
     <p>If there is little lung to recruit, the same hold keeps a small baby lung close to its TLC for most of the time while the collapsed lung stays collapsed. The volume is nearly constant, but the lung is not at rest, as the open part stays stretched. In our view, APRV is best suited to a patient with a lot of recruitable lung.</p>
     <details><summary>In more depth</summary><p>APRV has not been shown to change mortality, with a relative risk of 0.95 (95% CI 0.72 to 1.26) and low to very low certainty across nine trials and 585 adults (<a href="https://doi.org/10.1007/s00408-026-00957-0">Sajawal 2026</a>). To our knowledge, no trial has tested whether recruitability determines who benefits. When P low is 0, auto-PEEP keeps the lung open, and its level depends on the release time. The Evidence page covers this in detail.</p></details>
-    <p><a href="#aprv">Try it: who benefits</a> · <a href="#release">Try it: release time</a> · <a href="#aprv-wall">Try it: APRV with a stiff chest wall</a></p>
+    <p><a href="#aprv">Try it: who benefits</a> · <a href="#release">Try it: release time</a> · <a href="#aprv-wall">Try it: APRV with a stiff chest wall</a> · <a href="#aprv-regions">Try it: trapped pressure by region</a></p>
 
     <h2>What EIT shows</h2>
     <p>Electrical impedance tomography (EIT) uses a belt of electrodes around the chest. The belt passes a very small current through the chest and measures how easily it travels. Air conducts electricity poorly, so the image changes as each breath enters and leaves. We can watch this at the bedside without radiation.</p>
@@ -214,8 +219,17 @@
     </table></div>
     <p>The two patients were chosen to differ clearly in recruitability. The model counts units, whereas CT studies weigh tissue, and the comparison in the table is approximate.</p>
 
+    <h2>Regional filling and emptying</h2>
+    <p>The lesson on trapped pressure divides the lung into four regions from front to back. Each region has its own alveolar pressure, and the regions share a central airway and one pleural pressure. We gave every region the same airway resistance and placed half of the total resistance of 12 cmH2O/L/s in the central airway. Both choices are assumptions.</p>
+    <p>We tested this against a study that used EIT in 20 patients with ARDS during a step in airway pressure to 35 cmH2O and a passive release (<a href="https://doi.org/10.1186/2049-6958-7-44">Pulletz 2012</a>). The back half of the lung had a longer fast time constant than the front during filling and a shorter one during emptying, at PEEP 0, 8 and 15 cmH2O. In the same maneuver, we compared the time that each half of the model needed to complete 63% of its volume change. This is a simpler measure than the two-exponential fit in the study, which was unstable in the model.</p>
+    <div class="wide"><table><thead><tr><th></th><th>Patients</th><th>High recruitability</th><th>Low recruitability</th></tr></thead><tbody>
+      <tr><th>Back fills more slowly</th><td>PEEP 0, 8 and 15</td><td>PEEP 0, 8 and 15</td><td>Not at any PEEP</td></tr>
+      <tr><th>Back empties faster</th><td>PEEP 0, 8 and 15</td><td>PEEP 0 only</td><td>PEEP 0, 8 and 15</td></tr>
+    </tbody></table></div>
+    <p>Neither simulated lung matched both findings at every PEEP. Tripling the airway resistance at the back made emptying slower there at every PEEP, which moved the model further from the patients. We did not find a study that measured trapped pressure by region during APRV, and EIT cannot do so because it measures changes in volume.</p>
+
     <h2>Limits</h2>
-    <p>The simulator assigns one airway resistance to the whole lung and omits regional differences in it. That limitation affects APRV most, because expiratory flow determines the release time (T low). The patients are passive. Spontaneous effort during APRV can raise transpulmonary pressure and mechanical power well above the values shown here. Mechanical power is calculated from airway pressure. Gas exchange, right ventricular load, venous return and tissue edema over time are not represented. At 6 mL/kg, the simulator shows less collapse and reopening within each breath than CT showed. On CT, collapse and reopening persisted at PEEP 15 cmH2O (<a href="https://doi.org/10.1007/s00134-017-4754-8">Cressoni 2017</a>). The lung picture is a schematic axial slice. Each displayed unit stands for about 0.1 g of tissue. Alveoli are far smaller and number in the hundreds of millions.</p>
+    <p>The simulator assigns one airway resistance to the whole lung and gives every region the same alveolar pressure, except in the lesson on trapped pressure. That limitation affects APRV most, because expiratory flow determines the release time (T low). The patients are passive. Spontaneous effort during APRV can raise transpulmonary pressure and mechanical power well above the values shown here. Mechanical power is calculated from airway pressure. Gas exchange, right ventricular load, venous return and tissue edema over time are not represented. At 6 mL/kg, the simulator shows less collapse and reopening within each breath than CT showed. On CT, collapse and reopening persisted at PEEP 15 cmH2O (<a href="https://doi.org/10.1007/s00134-017-4754-8">Cressoni 2017</a>). The lung picture is a schematic axial slice. Each displayed unit stands for about 0.1 g of tissue. Alveoli are far smaller and number in the hundreds of millions.</p>
   </article>
 </main>
 </body>
