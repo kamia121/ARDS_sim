@@ -10,13 +10,13 @@ export const SCENARIOS = [
   {
     id: 'recruitability', name: 'Recruitability', patients: ['high', 'low'], from: vc(5), to: vc(15), action: 'Raise PEEP to 15',
     aim: 'Collapsed lung that we can open again with pressure is called recruitable. Some patients have a lot of it, and others have almost none.',
-    setup: 'Both patients have ARDS with a similar amount of open lung. We start with a low PEEP of 5 cmH2O.',
-    question: 'We raise PEEP from 5 to 15. In which patient does driving pressure rise?', choices: ['Patient A', 'Patient B', 'Both'], answer: 1,
+    setup: 'Both patients have ARDS with a similar amount of open lung, but the airless part of each lung looks different. We start with a low PEEP of 5 cmH2O.',
+    question: 'We raise PEEP from 5 to 15. In which patient does driving pressure (the pressure needed to deliver each breath) rise?', choices: ['Patient A', 'Patient B', 'Both'], answer: 1,
     watch: 'Watch the dark red areas at the back of each lung, which is the bottom of the picture, and then compare driving pressure.',
     short: ([a, b]) => [
       `Driving pressure rose in patient B, from ${f1(b.before.dp)} to ${f1(b.after.dp)} cmH2O, and hardly changed in patient A (${f1(a.before.dp)} to ${f1(a.after.dp)} cmH2O).`,
       `PEEP recruited lung in patient A, as the open lung increased from ${pct(a.before.openEE)} to ${pct(a.after.openEE)} and each breath was shared by more of the lung. Patient B had little to recruit, so the extra pressure stretched the lung that was already open.`,
-      'These two patients looked the same at PEEP 5. We can tell them apart at the bedside by raising PEEP and watching driving pressure.'
+      'These two patients had a similar amount of open lung at PEEP 5. Raising PEEP and watching driving pressure helps us tell them apart at the bedside. In patient A, recruitment made each breath easier and stretching made it harder, and the two nearly balanced.'
     ],
     explain: ([a, b]) => [
       `Recruitability is the share of airless lung that airway pressure can open. In patient A, the fraction of lung open at end expiration rose from ${pct(a.before.openEE)} to ${pct(a.after.openEE)}. The lung held more gas, and more units received the same tidal volume. Driving pressure therefore changed little, from ${f1(a.before.dp)} to ${f1(a.after.dp)} cmH2O.`,
@@ -26,14 +26,14 @@ export const SCENARIOS = [
   },
   {
     id: 'overdistension', name: 'Too much PEEP', patients: ['low', 'high'], from: vc(8), to: vc(20), action: 'Raise PEEP to 20',
-    aim: 'Extra PEEP overdistends the open lung when there is little left to recruit.',
+    aim: 'We give the same PEEP to two patients with very different amounts of recruitable lung.', reads: ['Transpulmonary, end inspiration'],
     setup: 'Patient A has little recruitable lung, and patient B has a lot. Both start at PEEP 8 cmH2O.',
-    question: 'We raise PEEP to 20. What happens to patient A?', choices: ['The dorsal lung opens', 'The open lung overdistends', 'Little changes'], answer: 1,
+    question: 'We raise PEEP to 20. What happens to patient A?', choices: ['The back of the lung opens', 'The open lung overdistends', 'Little changes'], answer: 1,
     watch: 'Watch the open lung at the top of the picture, as it changes from blue to yellow, orange and red when it is stretched.',
     short: ([a, b]) => [
-      `PEEP of 20 overdistended patient A, with ${pct(a.after.over)} of the open lung past the strain limit compared with ${pct(b.after.over)} in patient B.`,
-      `The back of the lung in patient A is filled in, and pressure did not open it. Open lung only increased from ${pct(a.before.openEE)} to ${pct(a.after.openEE)}. The same PEEP increased open lung in patient B from ${pct(b.before.openEE)} to ${pct(b.after.openEE)}.`,
-      'Oxygenation alone may not reveal this injury. We should suspect overdistension when driving pressure rises after we increase PEEP.'
+      `PEEP of 20 overdistended ${pct(a.after.over)} of the open lung in patient A, compared with ${pct(b.after.over)} in patient B.`,
+      `The back of the lung in patient A is filled in, and pressure did not open it. The pressure went to the lung that was already open. Open lung only increased from ${pct(a.before.openEE)} to ${pct(a.after.openEE)}. The same PEEP increased open lung in patient B from ${pct(b.before.openEE)} to ${pct(b.after.openEE)}.`,
+      'Oxygenation alone may not reveal overdistension. We should suspect it when driving pressure rises after we increase PEEP.'
     ],
     explain: ([a, b]) => [
       `In patient A, plateau pressure rose from ${f1(a.before.pplat)} to ${f1(a.after.pplat)} cmH2O. The fraction of lung open at end expiration rose only from ${pct(a.before.openEE)} to ${pct(a.after.openEE)}. These pressures could not open the consolidated dorsal lung. The added pressure stretched units that were already open, and ${pct(a.after.over)} of the open lung exceeded the strain limit.`,
@@ -45,10 +45,10 @@ export const SCENARIOS = [
     id: 'baby', name: 'The baby lung', patients: ['healthy', 'low'], from: vc(5), to: vc(5, 10), action: 'Raise tidal volume to 10 mL/kg',
     aim: 'The part of the lung that still takes in air in ARDS can be as small as the lung of a child, which is why we call it the baby lung.',
     setup: 'Both patients are the same size and receive the same breath. Patient A has a healthy lung, and less than half of the lung is open in patient B.',
-    question: 'How much more is the open lung stretched in patient B with the same breath?', choices: ['The same', 'About one and a half times', 'More than twice'], answer: 2,
-    watch: 'Compare how the color of the open lung changes with each breath, and then compare driving pressure.',
+    question: 'We raise tidal volume to 10 mL/kg in both patients. Compared with patient A, how much does each breath stretch the open lung in patient B (tidal strain)?', choices: ['The same', 'About one and a half times', 'More than twice'], answer: 2,
+    watch: 'Compare how the color of the open lung changes with each breath, and then compare tidal strain and driving pressure.', reads: ['Tidal / static strain'],
     short: ([a, b]) => [
-      `The open lung in patient B was stretched more than twice as much, and driving pressure at 10 mL/kg was ${f1(b.after.dp)} cmH2O compared with ${f1(a.after.dp)} cmH2O in patient A.`,
+      `The open lung in patient B was stretched more than twice as much, with a tidal strain of ${f2(b.after.dynamic)} compared with ${f2(a.after.dynamic)} in patient A. Driving pressure at 10 mL/kg was ${f1(b.after.dp)} cmH2O compared with ${f1(a.after.dp)} cmH2O.`,
       'We size the breath from predicted body weight, which tells us how large a healthy lung would be. The whole breath in ARDS goes to the small part of the lung that is still open.',
       'Driving pressure helps us here, as it reflects the size of the breath relative to the size of the open lung.'
     ],
@@ -59,15 +59,32 @@ export const SCENARIOS = [
     ]
   },
   {
-    id: 'aprv', name: 'APRV: who benefits', patients: ['high', 'low'], from: vc(10), to: aprv(), action: 'Change to APRV 28/0',
+    id: 'wall', name: 'Stiff chest wall', patients: ['high', 'wall'], from: vc(8), to: vc(18), action: 'Raise PEEP to 18',
+    aim: 'A high plateau pressure usually makes us worry about overdistension. It can mislead us when the chest wall is stiff.',
+    setup: 'Both patients have the same lung, but patient B has a stiff chest wall, as we see with a tense abdomen or severe obesity.',
+    question: 'We raise PEEP to 18. Which patient has the higher transpulmonary pressure, which is the pressure that stretches the lung itself at the end of a breath in?', choices: ['Patient A', 'Patient B', 'Equal'], answer: 0,
+    watch: 'Compare plateau pressure in the two patients, and then compare transpulmonary pressure.', reads: ['Transpulmonary, end inspiration'],
+    short: ([a, b]) => [
+      `Transpulmonary pressure was higher in patient A, even though plateau pressure was higher in patient B (${f1(b.after.pplat)} vs ${f1(a.after.pplat)} cmH2O).`,
+      `Part of the pressure in patient B went into moving the chest wall. Transpulmonary pressure was ${f1(b.after.pl)} cmH2O in patient B and ${f1(a.after.pl)} cmH2O in patient A.`,
+      'An esophageal balloon can estimate the pressure around the lung, which helps us decide whether a high plateau pressure comes from the lung or the chest wall.'
+    ],
+    explain: ([a, b]) => [
+      `Plateau pressure was ${f1(a.after.pplat)} cmH2O in patient A and ${f1(b.after.pplat)} cmH2O in patient B. At end inspiration, transpulmonary pressure is plateau pressure minus pleural pressure. It was ${f1(a.after.pl)} cmH2O in patient A and ${f1(b.after.pl)} cmH2O in patient B.`,
+      `In patient B, more of the added airway pressure went toward expanding the chest wall. At the same PEEP, less lung was open at end expiration in patient B (${pct(b.after.openEE)}) than in patient A (${pct(a.after.openEE)}).`,
+      'A plateau pressure near 30 cmH2O carries less lung stress in patient B. Esophageal manometry estimates pleural pressure, which allows transpulmonary pressure to be calculated at the bedside.'
+    ]
+  },
+  {
+    id: 'aprv', name: 'APRV: who responds', patients: ['high', 'low'], from: vc(10), to: aprv(), action: 'Change to APRV 28/0',
     aim: 'APRV holds a high pressure most of the time and releases it briefly to clear carbon dioxide. The long hold can recruit lung if there is lung to recruit.',
-    setup: 'Both patients start on volume control with PEEP 10. We then change to APRV, which holds 28 cmH2O (P high) for 5 seconds and drops to 0 (P low) for about a third of a second.',
+    setup: 'Both patients start on volume control with PEEP 10, and the pictures show how much dark red (recruitable) lung each one has. We then change to APRV, which holds 28 cmH2O (P high) for 5 seconds and drops to 0 (P low) for about a third of a second.',
     question: 'In which patient does the long hold recruit more lung?', choices: ['Patient A', 'Patient B', 'Neither'], answer: 0,
     watch: 'Watch whether the dark red areas open, and watch the color of the open lung while the pressure is held.',
     short: ([a, b]) => [
-      `The long hold recruited patient A, as open lung increased from ${pct(a.before.openEE)} to ${pct(a.after.openEE)} compared with ${pct(b.before.openEE)} to ${pct(b.after.openEE)} in patient B.`,
+      `The long hold recruited more lung in patient A. Open lung increased from ${pct(a.before.openEE)} to ${pct(a.after.openEE)} in patient A and from ${pct(b.before.openEE)} to ${pct(b.after.openEE)} in patient B.`,
       `There was little to recruit in patient B, so the hold kept a small baby lung at about ${pct(b.after.fill)} of its capacity for most of each cycle. This overdistended ${pct(b.after.over)} of the open lung.`,
-      'In our view, APRV is best reserved for a patient with a lot of recruitable lung, as it can hold the baby lung near TLC and recruit very little in the others.'
+      'In our view, APRV is best reserved for a patient with a lot of recruitable lung. In other patients, it recruits very little and can hold the baby lung near its total lung capacity (TLC). To our knowledge, no trial has tested whether recruitability determines who benefits.'
     ],
     explain: ([a, b]) => [
       `In patient A, sustained pressure recruited units that open slowly or need high pressures. The release ended before most of them could close. The fraction of lung open at end expiration rose from ${pct(a.before.openEE)} to ${pct(a.after.openEE)}. Despite a release volume of ${f1(a.after.vtkg)} mL/kg, tidal strain changed little, from ${f2(a.before.dynamic)} on volume control to ${f2(a.after.dynamic)} on APRV.`,
@@ -78,12 +95,12 @@ export const SCENARIOS = [
   {
     id: 'release', name: 'APRV: release time', patients: ['high', 'low'], from: aprv(.75), to: aprv(.25), action: 'Lengthen the release',
     aim: 'The release time in APRV determines how much the lung empties. If the release is too long, areas of the lung collapse and then snap open again.',
-    setup: 'Both patients are on APRV. We end each release when expiratory flow falls to 75% of its peak, which takes about a third of a second.',
-    question: 'We lengthen the release until flow falls to 25% of its peak. What happens to the stretch from each breath (tidal strain)?', choices: ['It falls', 'It is unchanged', 'It more than doubles'], answer: 2,
-    watch: 'Watch for purple in patient A, as purple lung is collapsing and reopening with every release.',
+    setup: 'Both patients are on APRV. We end each release after about a third of a second, when gas is still leaving the lung at 75% of its peak flow.',
+    question: 'We lengthen the release so that more gas leaves, until flow falls to 25% of its peak. What happens to the stretch from each breath (tidal strain)?', choices: ['It falls', 'It is unchanged', 'It more than doubles'], answer: 2,
+    watch: 'Watch for purple in patient A, as purple lung is collapsing and reopening with every release. Compare tidal strain before and after.', reads: ['Tidal / static strain', 'Alveolar pressure, end expiration'],
     short: ([a, b]) => [
       `Tidal strain more than doubled in both patients, and ${pct(a.after.cyclic)} of the lung in patient A now collapsed and reopened with every release, compared with ${pct(a.before.cyclic)} before.`,
-      `A short release traps gas in the lung, and this auto-PEEP keeps the lung open. The longer release let it out, and the pressure left in the lung of patient A fell from ${f1(a.before.pee)} to ${f1(a.after.pee)} cmH2O.`,
+      `A short release traps gas in the lung, and the pressure left behind (auto-PEEP) keeps the lung open. The longer release let more gas out, and auto-PEEP in patient A fell from ${f1(a.before.pee)} to ${f1(a.after.pee)} cmH2O.`,
       'When P low is 0, the release time does the work that PEEP does in other modes. We should set it as carefully as we set PEEP.'
     ],
     explain: ([a, b]) => [
@@ -93,7 +110,7 @@ export const SCENARIOS = [
     ]
   },
   {
-    id: 'aprv-regions', name: 'APRV: trapped pressure', patients: ['high', 'low'], regional: true, panel: 'regions', from: vc(10), to: aprv(), action: 'Change to APRV',
+    id: 'aprv-regions', name: 'APRV: trapped pressure', patients: ['high', 'low'], regional: true, panel: 'regions', reads: ['Alveolar pressure, end expiration'], from: vc(10), to: aprv(), action: 'Change to APRV',
     aim: 'A short release in APRV traps pressure in the lung, and this auto-PEEP keeps the lung open. The ventilator shows us one number for it, but the lung is heterogeneous.',
     setup: 'Both patients start on volume control with PEEP 10, and every region of the lung empties to about the same pressure. In this lesson, each of four regions from front to back can fill and empty at its own speed.',
     question: 'We change to APRV with a P low of 0. Where is the least pressure left at the end of the release?', choices: ['The front', 'It is the same everywhere', 'The back'], answer: 2,
@@ -111,14 +128,14 @@ export const SCENARIOS = [
   },
   {
     id: 'aprv-wall', name: 'APRV: chest wall', patients: ['high', 'wall'], from: vc(10), to: aprv(), action: 'Change to APRV 28/0',
-    aim: 'The ventilator has to move both the lung and the chest wall. When the chest wall is stiff, less of the pressure reaches the lung.',
+    aim: 'The ventilator has to move both the lung and the chest wall. When the chest wall is stiff, more of the pressure goes into moving it, and less is left to stretch the lung.',
     setup: 'Both patients have the same lung, but patient B has a stiff chest wall. We change both to APRV with the same P high of 28 cmH2O.',
     question: 'How does the pressure that stretches the lung itself (transpulmonary pressure) compare in patient B?', choices: ['Higher', 'About the same', 'More than a third lower'], answer: 2,
-    watch: 'Compare how much of the dark red lung opens in each patient at the same ventilator setting.',
+    watch: 'Compare transpulmonary pressure, and then compare how much of the dark red lung opens in each patient.', reads: ['Transpulmonary, end inspiration'],
     short: ([a, b]) => [
       `Transpulmonary pressure was more than a third lower in patient B, at ${f1(b.after.pl)} cmH2O compared with ${f1(a.after.pl)} cmH2O in patient A.`,
       `Less of the lung opened in patient B for this reason, as open lung reached ${pct(b.after.openEE)} compared with ${pct(a.after.openEE)} in patient A.`,
-      'We set the same pressure on the ventilator in both patients, but the lung in patient B received less of it. P high should be interpreted cautiously when the chest wall is stiff.'
+      'We set the same pressure on the ventilator in both patients, but less of it was available to stretch the lung in patient B. P high should be interpreted cautiously when the chest wall is stiff.'
     ],
     explain: ([a, b]) => [
       `At end inspiration, transpulmonary pressure is the 28 cmH2O in the airway minus pleural pressure. In patient A, pleural pressure was ${f1(a.after.ppl)} cmH2O, leaving ${f1(a.after.pl)} cmH2O across the lung. In patient B, pleural pressure was ${f1(b.after.ppl)} cmH2O, leaving only ${f1(b.after.pl)} cmH2O across the lung.`,
@@ -127,31 +144,14 @@ export const SCENARIOS = [
     ]
   },
   {
-    id: 'wall', name: 'Stiff chest wall', patients: ['high', 'wall'], from: vc(8), to: vc(18), action: 'Raise PEEP to 18',
-    aim: 'A high plateau pressure usually makes us worry about overdistension. It can mislead us when the chest wall is stiff.',
-    setup: 'Both patients have the same lung, but patient B has a stiff chest wall, as we see with a tense abdomen or severe obesity.',
-    question: 'We raise PEEP to 18. In which patient is the lung itself under more pressure at the end of a breath in?', choices: ['Patient A', 'Patient B', 'Equal'], answer: 0,
-    watch: 'Compare plateau pressure in the two patients, and then compare how much of the lung is open.',
-    short: ([a, b]) => [
-      `The lung in patient A was under more pressure, even though plateau pressure was higher in patient B (${f1(b.after.pplat)} vs ${f1(a.after.pplat)} cmH2O).`,
-      `Part of the pressure in patient B went into moving the chest wall. Transpulmonary pressure was ${f1(b.after.pl)} cmH2O in patient B and ${f1(a.after.pl)} cmH2O in patient A.`,
-      'An esophageal balloon can estimate the pressure around the lung, which helps us decide whether a high plateau pressure comes from the lung or the chest wall.'
-    ],
-    explain: ([a, b]) => [
-      `Plateau pressure was ${f1(a.after.pplat)} cmH2O in patient A and ${f1(b.after.pplat)} cmH2O in patient B. At end inspiration, transpulmonary pressure is plateau pressure minus pleural pressure. It was ${f1(a.after.pl)} cmH2O in patient A and ${f1(b.after.pl)} cmH2O in patient B.`,
-      `In patient B, more of the added airway pressure went toward expanding the chest wall. At the same PEEP, less lung was open at end expiration in patient B (${pct(b.after.openEE)}) than in patient A (${pct(a.after.openEE)}).`,
-      'A plateau pressure near 30 cmH2O carries less lung stress in patient B. Esophageal manometry estimates pleural pressure, which allows transpulmonary pressure to be calculated at the bedside.'
-    ]
-  },
-  {
     id: 'eit', name: 'EIT and PEEP', patients: ['high', 'low'], from: vc(10), to: vc(10), action: 'Run the PEEP trials', panel: 'eit', titrate: true,
     aim: 'Electrical impedance tomography (EIT) uses a belt of electrodes around the chest to show us where each breath goes.',
-    setup: 'Both patients start at PEEP 10. We then lower PEEP in steps from 24 to 6, and EIT marks the areas that lose compliance from collapse or overdistension at each step.',
+    setup: 'Both patients start at PEEP 10. We raise PEEP to 24 and then lower it in steps to 6. EIT marks the areas that lose compliance (take in less air for the same pressure) from collapse or overdistension at each step.',
     question: 'More than half of the lung in patient B has no air in it at PEEP 6. How much collapse will EIT report?', choices: ['Almost none', 'About a quarter', 'More than half'], answer: 0,
-    watch: 'Watch the two curves. Collapse increases as we lower PEEP, and overdistension increases as we raise it. The PEEP where they cross is a compromise between the two.',
+    watch: 'Watch the two curves. Overdistension falls as we lower PEEP, and collapse rises if there is recruitable lung to lose. The PEEP where they cross is a compromise between the two.',
     short: ([ra, rb], [a, b]) => [
-      `EIT reported ${pct(b.collapse[0])} collapse in patient B even though ${pct(b.never)} of the lung never opened, as EIT can only detect the loss of lung that received air during the trial.`,
-      `The curves crossed at PEEP ${f1(a.crossing)} in patient A and ${f1(b.crossing)} in patient B, and we have now set each patient to the nearest whole number. Overdistended lung in patient B went from ${pct(rb.before.over)} to ${pct(rb.after.over)}, which you can see under “Before and after.”`,
+      `EIT reported ${pct(b.collapse[0])} collapse in patient B even though ${pct(b.never)} of the lung never opened. EIT can only detect collapse in areas that received air at some point during the trial.`,
+      `The curves crossed at PEEP ${f1(a.crossing)} in patient A and ${f1(b.crossing)} in patient B, and we then set PEEP to the nearest whole number in each patient. Overdistended lung in patient B went from ${pct(rb.before.over)} to ${pct(rb.after.over)}, which you can see under “Before and after.”`,
       'EIT can help us find the patient who may benefit from more PEEP. However, trials have not shown that setting PEEP with EIT improves survival.'
     ],
     explain: (_, [a, b]) => [

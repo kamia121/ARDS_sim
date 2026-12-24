@@ -114,7 +114,9 @@ const chips = SCENARIOS.map(s => el('button', { type: 'button', textContent: s.n
 
 function open(s) {
   scenario = s; applied = false; turn++; target = 'both'; press(chips, b => b.textContent === s.name);
-  s.patients.forEach((kind, i) => load(patients[i], kind, s.from, 12, s.regional)); $('t-regions').hidden = !s.regional; showControls(); setSpeed(1);
+  s.patients.forEach((kind, i) => load(patients[i], kind, s.from, 12, s.regional)); $('t-regions').hidden = !s.regional;
+  // Each lesson shows the measurement that its question asks about.
+  patients.forEach(p => READS.forEach(([label], k) => p.root.querySelector('.reads').children[k].classList.toggle('key', !!s.reads?.includes(label)))); showControls(); setSpeed(1);
   $('aim').textContent = s.aim; $('setup').textContent = s.setup; $('question').textContent = s.question; $('watch').textContent = s.watch; $('answer').hidden = true; $('answer').replaceChildren();
   $('apply').textContent = s.action; $('apply').disabled = true;
   $('choices').replaceChildren(...s.choices.map((text, i) => el('button', { type: 'button', textContent: text, onclick: () => { s.guess = i; press([...$('choices').children], b => b.textContent === text); $('apply').disabled = false; } })));
@@ -236,7 +238,7 @@ $('theme').onclick = () => { const next = theme() === 'dark' ? 'light' : 'dark';
 dark.addEventListener('change', showTheme);
 const PAGES = ['guide', 'evidence']; let view = null;
 const play = initPlay({ $, el, press, rush,
-  patient: { restart: (c, vent) => { load(patients[0], c, ventFor(START), 8); patients[0].vent = { ...DEFAULT_VENT, ...vent }; patients[0].sim.setVent(vent); describeVent(patients[0]); redraw = true; }, set: vent => { patients[0].vent = { ...DEFAULT_VENT, ...vent }; patients[0].sim.setVent(vent); describeVent(patients[0]); }, breath: () => patients[0].sim.breath },
+  patient: { restart: (c, vent, breaths = 0) => { const p = patients[0]; load(p, c, ventFor(START), 8); p.vent = { ...DEFAULT_VENT, ...vent }; p.sim.setVent(vent); if (breaths) { p.sim.run(breaths, .02); readouts(p); } describeVent(p); redraw = true; }, set: vent => { patients[0].vent = { ...DEFAULT_VENT, ...vent }; patients[0].sim.setVent(vent); describeVent(patients[0]); }, breath: () => patients[0].sim.breath },
   reveal: (c, vent) => { const [a, b] = patients; b.root.hidden = !c; a.title.textContent = c ? 'Your setting' : 'Your patient'; b.title.textContent = 'Target setting'; $('patients').classList.toggle('one', !c); if (c) { load(b, c, ventFor(START), 8); b.vent = { ...DEFAULT_VENT, ...vent }; b.sim.setVent(vent); describeVent(b); } redraw = true; },
   cover: on => { const p = patients[0]; p.covered = on; p.root.classList.toggle('covered', on); p.shown = -1; readouts(p); redraw = true; } });
 function route() {
@@ -244,7 +246,7 @@ function route() {
   for (const name of PAGES) $(name).hidden = view !== name; $('simulator').hidden = PAGES.includes(view); if (!PAGES.includes(view)) $('simulator').dataset.view = view;
   document.querySelectorAll('[data-view-link]').forEach(a => a.dataset.viewLink === view ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')); if (from !== view) scrollTo(0, 0); redraw = dirty = true;
   if (view === 'play') { scenario = null; turn++; hurry = 0; setSpeed(1); ct(false); play.enter(); }
-  if (view === 'lessons') { play.leave(); for (const p of patients) { p.root.hidden = false; p.title.textContent = `Patient ${p.name}`; } $('patients').classList.remove('one'); if (scene !== scenario || from !== 'lessons' || !scenario) open(scene ?? SCENARIOS[0]); }
+  if (view === 'lessons') { hurry = 0; play.leave(); for (const p of patients) { p.root.hidden = false; p.title.textContent = `Patient ${p.name}`; } $('patients').classList.remove('one'); if (scene !== scenario || from !== 'lessons' || !scenario) open(scene ?? SCENARIOS[0]); }
 }
 $('more').onclick = () => { const on = $('patients').classList.toggle('all'); $('more').textContent = on ? 'Fewer measurements' : 'More measurements'; $('more').setAttribute('aria-expanded', on); };
 addEventListener('hashchange', route);

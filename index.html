@@ -28,7 +28,7 @@
 <main id="simulator" data-view="play">
   <section id="play" class="play-only" aria-label="Ventilator challenge">
     <div class="intro" id="intro">
-      <h1>Can you find the right pressure for this lung?</h1>
+      <h1>Can you find the right settings for this lung?</h1>
       <p>In acute respiratory distress syndrome (ARDS), parts of the lung fill with fluid or collapse while other parts continue to work. We use pressure from the ventilator to keep the collapsed areas open, but too much pressure overdistends the lung that is still working. The right amount differs from patient to patient, as some lungs have a lot to open and others have very little.</p>
       <p>Here you set the ventilator for five simulated patients and see what your settings do inside the lung. If these ideas are new to you, <a href="#guide">start with the guide</a>.</p>
     </div>
@@ -38,15 +38,15 @@
     <div id="verdict" aria-live="polite" hidden></div>
     <div id="end" hidden>
       <table id="results"><caption>PEEP (cmH2O) / tidal volume (mL/kg)</caption></table>
-      <p>PEEP helped the patients with a lot of recruitable lung, as each breath was shared by more of the lung. The same PEEP overdistended the patients with little to recruit. Driving pressure can be measured at the bedside, and it gave us a clue about which patient we had.</p>
+      <p>PEEP helped the patients with a lot of recruitable lung, as each breath was shared by more of the lung. The same PEEP overdistends the open lung when there is little to recruit. We can measure driving pressure at the bedside, and the way it changed with PEEP gave us a clue about how much lung we could open. It did not give us the exact PEEP, and it was least helpful with a stiff chest wall.</p>
       <div class="act"><button id="restart" type="button" class="primary">Five new patients</button><button id="skip-lesson" type="button">Go to the lessons</button></div>
-      <p class="note">You earn points for lung that is open without being overdistended. The targets are for teaching and should not be used to treat patients, as the model leaves out oxygen, carbon dioxide and blood pressure.</p>
+      <p class="note">You earn points for lung that is open without being overdistended. You lose points for a tidal volume above 6 mL/kg or below the target, for more PEEP than the target and for a CT. The targets are for teaching and should not be used to treat patients, as the model leaves out oxygen, carbon dioxide and blood pressure.</p>
     </div>
   </section>
 
   <section class="lesson lessons-only" aria-label="Lessons">
     <h1>Lessons</h1>
-    <p class="intro">In each lesson, we change one ventilator setting in two patients at the same time. Choose a lesson, predict what will happen, and press the orange button. Watch both lungs, and the explanation will appear once they settle.</p>
+    <p class="intro">In each lesson, we make the same change to the ventilator in two patients. Choose a lesson, predict what will happen, and press the orange button. Watch both lungs, and the explanation will appear once they settle.</p>
     <div id="scenarios" class="chips" role="group" aria-label="Lesson"></div>
     <div class="lesson-body">
       <div class="ask"><p id="aim"></p><p id="setup"></p><p id="question"></p><div id="choices" class="choices" role="group" aria-labelledby="question"></div><p class="note"><strong>What to look for:</strong> <span id="watch"></span></p></div>
@@ -58,7 +58,7 @@
     <div id="answer" class="answer lessons-only" aria-live="polite" hidden></div>
     <aside class="vent" aria-label="Ventilator">
       <div class="play-only"><div id="play-controls"></div><div class="act"><button id="lock" type="button" class="primary">Lock in my setting</button><button id="scan" type="button"></button></div>
-        <table id="tried-table"><caption id="tried-title"></caption><tbody id="tried"></tbody></table></div>
+        <table id="tried-table" aria-describedby="tried-hint"><caption id="tried-title"></caption><tbody id="tried"></tbody></table><p id="tried-hint" class="note">Driving pressure is the pressure needed to deliver each breath. It is higher when the open lung is small or overdistended. Wait a few seconds at each PEEP for the measurement.</p></div>
       <div class="seg lessons-only" role="group" aria-label="Settings apply to"><button type="button" data-target="both">Both</button><button type="button" data-target="0">A</button><button type="button" data-target="1">B</button></div>
       <div class="seg lessons-only" role="group" aria-label="Ventilator mode"><button type="button" data-mode="vc">Volume control</button><button type="button" data-mode="aprv">APRV</button></div>
       <div id="controls" class="lessons-only"></div>
@@ -70,10 +70,10 @@
   </div>
   <button type="button" id="more" class="lessons-only" aria-expanded="false" aria-controls="patients">More measurements</button>
   <ul class="legend" aria-label="Color key">
-    <li><i class="ramp"></i>Open lung. Blue is safe, yellow is stretched, and orange to red is overdistended</li>
-    <li><i style="background:#b38cfa"></i>Opens and closes with every breath (atelectrauma)</li>
-    <li><i style="background:#7a2b2c"></i>Collapsed, but pressure can open it (recruitable)</li>
-    <li><i style="background:#3f2a33"></i>Filled in, and pressure will not open it</li>
+    <li><i class="ramp"></i>Open lung. Blue is lightly stretched, yellow is stretched more, and orange to bright red is overdistended</li>
+    <li><i style="background:#b38cfa"></i>Purple. Opens and closes with every breath, which can cause atelectrauma</li>
+    <li><i style="background:#7a2b2c"></i>Dark red. Collapsed, but pressure can open it (recruitable)</li>
+    <li><i style="background:#3f2a33"></i>Darkest. Filled with fluid and cells (consolidated), and pressure will not open it</li>
   </ul>
   <p class="note where">This is a slice through the chest of a supine patient, with the front of the chest at the top and the back at the bottom.</p>
 
@@ -87,7 +87,7 @@
     </div>
     <div role="tabpanel" id="p-pv" aria-labelledby="t-pv">
       <canvas id="pv" class="chart tall" role="img" aria-label="Airway pressure and lung gas volume for the last breath in each patient"></canvas>
-      <p class="note">Each loop is one breath. A taller loop is a larger breath, and a loop that reaches further to the right needs more pressure. The dashed lines mark the most gas that the open lung can hold. A baby lung has a low ceiling, and a loop close to that ceiling means that the patient is breathing near total lung capacity.</p>
+      <p class="note">Each loop is one breath. A taller loop is a larger breath, and a loop that reaches further to the right needs more pressure. The dashed lines mark the most gas that the open lung can hold. A small open lung (baby lung) has a low ceiling, and a loop close to that ceiling means that the open lung is near its own total capacity. The ceiling comes from the model and cannot be measured at the bedside.</p>
     </div>
     <div role="tabpanel" id="p-compare" aria-labelledby="t-compare" hidden><p class="note" id="compare-note"></p><div id="compare" class="pair"></div><p class="note">Each bar is the whole lung at the last breath. The colors match the key above, with orange for overdistended lung.</p></div>
     <div role="tabpanel" id="p-regions" aria-labelledby="t-regions" hidden>
@@ -97,11 +97,11 @@
     <div role="tabpanel" id="p-eit" aria-labelledby="t-eit" hidden>
       <div class="pair" id="eit"></div>
       <label class="check"><input type="checkbox" id="truth"> Show how much of the lung is truly collapsed or overdistended (dashed lines). A real EIT device cannot measure this.</label>
-      <p class="note">Brighter areas in the first map receive more of each breath. Brighter areas in the other two maps have lost more compliance to collapse or overdistension at the current PEEP.</p>
+      <p class="note">Brighter areas in the first map receive more of each breath. Brighter areas in the other two maps have lost more compliance to collapse or overdistension at the current PEEP, which means that they take in less air for the same pressure.</p>
     </div>
     <div role="tabpanel" id="p-tests" aria-labelledby="t-tests" hidden>
       <table id="tests"></table>
-      <p class="note">We use these tests to estimate how much of the collapsed lung can be opened. The recruitment-to-inflation (R/I) ratio compares the compliance of newly opened lung with that of the lung already open at low PEEP. The median was 0.5 in the study that introduced it (<a href="https://doi.org/10.1164/rccm.201902-0334OC">Chen 2020</a>). It is measured here between PEEP 15 and 5 cmH2O.</p>
+      <p class="note">We use these tests to estimate how much of the collapsed lung can be opened. The recruitment-to-inflation (R/I) ratio compares the compliance of newly opened lung with that of the lung already open at low PEEP, and a higher ratio means that more lung can be recruited. The median was 0.5 in the study that introduced it (<a href="https://doi.org/10.1164/rccm.201902-0334OC">Chen 2020</a>). It is measured here between PEEP 15 and 5 cmH2O.</p>
     </div>
   </section>
 </main>
@@ -110,6 +110,19 @@
   <article>
     <h1>Guide</h1>
     <p>This guide covers what the simulator shows and why it is important at the bedside. We start each topic with the basic idea, and the sections marked “In more depth” are for readers who already manage ventilators.</p>
+    <details><summary>What the measurements mean</summary>
+    <dl class="terms">
+      <dt>Tidal volume</dt><dd>The size of one breath, in mL per kg of predicted body weight. We calculate predicted body weight from height and sex.</dd>
+      <dt>Plateau pressure</dt><dd>The airway pressure at the end of a breath in, once flow has stopped. It works against both the lung and the chest wall. We usually aim for 30 cmH2O or less.</dd>
+      <dt>Driving pressure</dt><dd>Plateau pressure minus the pressure left in the lung at the end of a breath out. It is the pressure needed to deliver the breath, and it is higher when the open lung is small or overdistended, or when the chest wall is stiff.</dd>
+      <dt>Compliance</dt><dd>The volume that enters the lung for each unit of pressure. Compliance is low when the open lung is small or overdistended, or when the chest wall is stiff.</dd>
+      <dt>Transpulmonary pressure</dt><dd>Airway pressure minus the pressure around the lung. This is the pressure that stretches the lung itself.</dd>
+      <dt>Strain</dt><dd>How far the open lung is stretched compared with its resting size. Tidal strain comes from each breath, and static strain comes from the pressure held between breaths.</dd>
+      <dt>Overdistended</dt><dd>Open lung that is past a strain of about 1.5. We use this limit because injury began there in healthy pigs (<a href="https://doi.org/10.1164/rccm.201010-1757OC">Protti 2011</a>).</dd>
+      <dt>Auto-PEEP</dt><dd>Extra pressure trapped in the lung because the breath out ended before the lung emptied.</dd>
+      <dt>Mechanical power</dt><dd>The energy that the ventilator delivers to the patient each minute.</dd>
+    </dl>
+    </details>
 
     <h2>What happens to the lung in ARDS</h2>
     <p>Acute respiratory distress syndrome (ARDS) is an inflammatory injury that makes the small vessels of the lung leak. Fluid and cells fill some of the air spaces, which makes the lung heavy. The wet lung then collapses under its own weight, mostly toward the back in a patient who is supine.</p>
@@ -125,16 +138,16 @@
     <details><summary>In more depth</summary><p>Volume appears to injure the lung more than airway pressure does. In rats, high airway pressure with a normal tidal volume did not cause edema, whereas high tidal volume caused permeability edema at both high and low airway pressure. PEEP of 10 cmH2O markedly reduced that edema (<a href="https://doi.org/10.1164/ajrccm/137.5.1159">Dreyfuss 1988</a>). Airway pressure should be interpreted cautiously when the chest wall is stiff, as transpulmonary pressure is closer to what the lung experiences. Slutsky and Ranieri review ventilator-induced lung injury in detail (<a href="https://doi.org/10.1056/NEJMra1208707">2013</a>).</p></details>
 
     <h2>What PEEP does</h2>
-    <p>PEEP (positive end-expiratory pressure) is the pressure that is left in the lung when a breath ends. It is artificial pressure that we add with the ventilator, and it acts as a splint to keep the lung from collapsing as the patient breathes out.</p>
-    <p>If more of the lung stays open, each breath is shared by more of the lung. Each open area is stretched less, compliance improves, and driving pressure can fall. Oxygenation often improves, as blood is flowing past lung that has air in it again.</p>
+    <p>PEEP (positive end-expiratory pressure) is the pressure that is left in the lung when a breath ends. It is artificial pressure that we add with the ventilator, and it acts as a splint to keep the lung from collapsing as the patient breathes out. More pressure than we set can be left behind when gas is trapped, and we call this auto-PEEP.</p>
+    <p>If more of the lung stays open, each breath is shared by more of the lung. Each open area may then be stretched less, and compliance and driving pressure can improve. Oxygenation often improves, as blood is flowing past lung that has air in it again.</p>
     <p>If there is nothing left to open, extra PEEP only overinflates the lung that is already open. The amount of recruitable lung varies widely between patients and cannot be judged from the diagnosis of ARDS alone.</p>
-    <details><summary>In more depth</summary><p>Recruitability varied widely on CT, as the lung regained between 5 and 45 cmH2O averaged 13% of lung weight with a standard deviation of 11% (<a href="https://doi.org/10.1056/NEJMoa052052">Gattinoni 2006</a>). Higher PEEP was associated with lower hospital mortality when PaO2/FiO2 was 200 mm Hg or less (34.1% vs 39.1%) in a meta-analysis of 2,299 patients from three trials, whereas milder disease showed a trend toward higher mortality (<a href="https://doi.org/10.1001/jama.2010.218">Briel 2010</a>). High PEEP loads the right ventricle and reduces venous return, and this model does not include either effect.</p></details>
+    <details><summary>In more depth</summary><p>Recruitability varied widely on CT. The lung that opened as airway pressure rose from 5 to 45 cmH2O averaged 13% of lung weight, with a standard deviation of 11% (<a href="https://doi.org/10.1056/NEJMoa052052">Gattinoni 2006</a>). Higher PEEP was associated with lower hospital mortality when PaO2/FiO2 was 200 mm Hg or less (34.1% vs 39.1%) in a meta-analysis of 2,299 patients from three trials, whereas milder disease showed a trend toward higher mortality (<a href="https://doi.org/10.1001/jama.2010.218">Briel 2010</a>). High PEEP loads the right ventricle and reduces venous return, and this model does not include either effect.</p></details>
     <p><a href="#recruitability">Try it: recruitability</a> · <a href="#overdistension">Try it: too much PEEP</a></p>
 
     <h2>Why we call it a baby lung</h2>
     <p>The open part of an ARDS lung can be as small as the lung of a young child. This part of the lung is small and has nearly normal elasticity. A breath sized for the whole adult lung is a very large breath for the part that receives it, which is why we use small tidal volumes.</p>
     <p>For example, a tidal volume of 6 mL/kg is 420 mL in a patient with a predicted body weight of 70 kg. If only a third of the lung is open, that third receives the whole breath. It is stretched about as much as a healthy lung would be by a breath of 1,260 mL. The setting on the ventilator looks small, but the breath is large for the lung that receives it.</p>
-    <p>The baby lung grows when we recruit collapsed areas and shrinks when more of the lung collapses. When driving pressure rises at the same tidal volume, we should ask whether the baby lung has become smaller or is being overdistended.</p>
+    <p>The baby lung grows when we recruit collapsed areas and shrinks when more of the lung collapses. When driving pressure rises at the same tidal volume, we should ask whether the baby lung has become smaller, is being overdistended, or is being compressed by a stiffer chest wall.</p>
     <details><summary>In more depth</summary><p>Small tidal volumes improved survival in ARDS, with mortality of 31.0% at 6 mL/kg of predicted body weight and 39.8% at 12 mL/kg among 861 patients (<a href="https://doi.org/10.1056/NEJM200005043421801">ARMA 2000</a>). Predicted body weight tells us the size of the healthy lung and nothing about the size of the baby lung. Driving pressure comes closer, as it is tidal volume divided by compliance, and compliance follows the amount of open lung. A rise of about 7 cmH2O in driving pressure was associated with a relative risk of death of 1.41 in 3,562 patients from nine trials (<a href="https://doi.org/10.1056/NEJMsa1410639">Amato 2015</a>). This is an association and should be interpreted cautiously.</p></details>
     <p><a href="#baby">Try it: the baby lung</a></p>
 
@@ -148,31 +161,19 @@
     <h2>What APRV does</h2>
     <p>Airway pressure release ventilation (APRV) holds the lung at a high pressure for several seconds and then releases it for a fraction of a second. Some areas of the lung open within a normal breath, whereas slower areas need the pressure to be held for longer. The long hold gives the slower areas of the lung time to open.</p>
     <p>The brief release lets gas out and clears carbon dioxide. We keep it short so that the areas that have just opened do not have time to collapse again.</p>
-    <p>If there is little lung to recruit, the same hold keeps a small baby lung close to its TLC for most of the time while the collapsed lung stays collapsed. The volume is nearly constant, but the lung is not at rest, as the open part stays stretched. In our view, APRV is best suited to a patient with a lot of recruitable lung.</p>
-    <details><summary>In more depth</summary><p>APRV has not been shown to change mortality, with a relative risk of 0.95 (95% CI 0.72 to 1.26) and low to very low certainty across nine trials and 585 adults (<a href="https://doi.org/10.1007/s00408-026-00957-0">Sajawal 2026</a>). To our knowledge, no trial has tested whether recruitability determines who benefits. When P low is 0, auto-PEEP keeps the lung open, and its level depends on the release time. The Evidence page covers this in detail.</p></details>
-    <p><a href="#aprv">Try it: who benefits</a> · <a href="#release">Try it: release time</a> · <a href="#aprv-wall">Try it: APRV with a stiff chest wall</a> · <a href="#aprv-regions">Try it: trapped pressure by region</a></p>
+    <p>If there is little lung to recruit, the same hold keeps a small baby lung close to its TLC for most of the time while the collapsed lung stays collapsed. The volume is nearly constant, but the lung is not at rest, as the open part stays stretched. In our view, APRV is best suited to a patient with a lot of recruitable lung. To our knowledge, no trial has tested whether recruitability determines who benefits.</p>
+    <details><summary>In more depth</summary><p>APRV has not been shown to change mortality, with a relative risk of 0.95 (95% CI 0.72 to 1.26) and low to very low certainty across nine trials and 585 adults (<a href="https://doi.org/10.1007/s00408-026-00957-0">Sajawal 2026</a>). Patients on APRV often breathe on their own during the long hold, and this simulator only shows a passive patient. When P low is 0, auto-PEEP keeps the lung open, and its level depends on the release time and on how quickly the lung empties. The Evidence page covers this in detail.</p></details>
+    <p><a href="#aprv">Try it: who responds</a> · <a href="#release">Try it: release time</a> · <a href="#aprv-wall">Try it: APRV with a stiff chest wall</a> · <a href="#aprv-regions">Try it: trapped pressure by region</a></p>
 
     <h2>What EIT shows</h2>
     <p>Electrical impedance tomography (EIT) uses a belt of electrodes around the chest. The belt passes a very small current through the chest and measures how easily it travels. Air conducts electricity poorly, so the image changes as each breath enters and leaves. We can watch this at the bedside without radiation.</p>
-    <p><strong>Aerated lung.</strong> EIT shows which areas of the lung receive air with each breath and which do not. Areas that fill light up, and areas that receive no air stay dark.</p>
+    <p><strong>Ventilated lung.</strong> EIT shows which areas of the lung receive air with each breath and which do not. Areas that fill light up, and areas that receive no air stay dark.</p>
     <p><strong>Lung that may be recruitable.</strong> EIT does not show recruitability directly, but it gives us an idea when we change the pressure. If a dark area begins to fill as we raise PEEP, that area is probably recruitable. An area that fills late in a slow breath may be snapping open and shut.</p>
-    <p><strong>Lung that may be hyperinflated.</strong> If an area receives less of each breath as we raise PEEP, it is probably becoming overdistended.</p>
+    <p><strong>Lung that may be hyperinflated.</strong> If an area becomes less compliant as we raise PEEP, it is probably becoming overdistended. A smaller share of the breath is not enough to tell us this, as recruiting the back of the lung moves part of each breath away from the front.</p>
     <p>A dark area should be interpreted cautiously, as the lung there may be collapsed, filled in, or already so full that little more air can enter. A single image cannot separate these.</p>
-    <details><summary>In more depth</summary><p>EIT can estimate how much lung opens and closes with each breath. In pigs with injured lungs, the variation in how late each area filled during a slow 12 mL/kg inflation correlated with tidal recruitment on CT (r = 0.90 between animals) (<a href="https://doi.org/10.1097/CCM.0b013e318236f452">Muders 2012</a>). The simulator does not show this delay. It estimates collapse and overdistension from the compliance of each pixel as PEEP is lowered.</p><p>Two trials of EIT-guided PEEP found no difference in 28-day mortality (<a href="https://doi.org/10.1093/ajrccm/aamag668">He 2026</a>, <a href="https://doi.org/10.1093/ajrccm/aamaf125">Yuan 2026</a>). Mortality was lower with EIT among the patients with high recruitability in the second trial, and this finding needs confirmation.</p></details>
+    <details><summary>In more depth</summary><p>EIT can estimate how much lung opens and closes with each breath. In a study of 12 pigs, seven of them with injured lungs, the variation in how late each area filled during a slow 12 mL/kg inflation correlated with tidal recruitment on CT (r = 0.90 between animals) (<a href="https://doi.org/10.1097/CCM.0b013e318236f452">Muders 2012</a>). The simulator does not show this delay. It estimates collapse and overdistension from the compliance of each pixel as PEEP is lowered. Each pixel is compared with its own best compliance during the trial, so lung that never opens is not counted as collapsed.</p><p>Two trials of EIT-guided PEEP found no difference in 28-day mortality (<a href="https://doi.org/10.1093/ajrccm/aamag668">He 2026</a>, <a href="https://doi.org/10.1093/ajrccm/aamaf125">Yuan 2026</a>). Mortality was lower with EIT among the patients with high recruitability in the second trial, and this finding needs confirmation.</p></details>
     <p><a href="#eit">Try it: EIT and PEEP</a></p>
 
-    <h2>What the measurements mean</h2>
-    <dl class="terms">
-      <dt>Tidal volume</dt><dd>The size of one breath, in mL per kg of predicted body weight. We calculate predicted body weight from height and sex.</dd>
-      <dt>Plateau pressure</dt><dd>The pressure in the lung at the end of a breath in, once flow has stopped. We usually aim for 30 cmH2O or less.</dd>
-      <dt>Driving pressure</dt><dd>Plateau pressure minus the pressure left in the lung at the end of a breath out. It is the pressure needed to deliver the breath, and it rises when the open lung is small or overdistended.</dd>
-      <dt>Compliance</dt><dd>The volume that enters the lung for each unit of pressure. Compliance is low when the open lung is small or overdistended.</dd>
-      <dt>Transpulmonary pressure</dt><dd>Airway pressure minus the pressure around the lung. This is the pressure that stretches the lung itself.</dd>
-      <dt>Strain</dt><dd>How far the open lung is stretched compared with its resting size. Tidal strain comes from each breath, and static strain comes from the pressure held between breaths.</dd>
-      <dt>Overdistended</dt><dd>Open lung that is past a strain of about 1.5, which is where injury began in healthy pigs (<a href="https://doi.org/10.1164/rccm.201010-1757OC">Protti 2011</a>).</dd>
-      <dt>Auto-PEEP</dt><dd>Extra pressure trapped in the lung because the breath out ended before the lung emptied.</dd>
-      <dt>Mechanical power</dt><dd>The energy that the ventilator delivers to the patient each minute.</dd>
-    </dl>
     <p>This simulator is a teaching model that has not been fitted to patients. It does not show oxygen, carbon dioxide or blood pressure. The sources, assumptions and limits are on the Evidence page. An earlier, more detailed version is kept as the <a href="./workbench.html">Workbench</a>.</p>
   </article>
 </main>
@@ -202,8 +203,17 @@
     <p>Outcome data do not support routine use for setting PEEP. In a trial of 676 patients, 28-day mortality was 30.4% with EIT-guided PEEP and 30.0% with a low PEEP/FiO2 table (<a href="https://doi.org/10.1093/ajrccm/aamag668">He 2026</a>, the PET trial). A trial of 190 patients, stopped early for futility, found no difference in 28-day mortality (hazard ratio 0.96, 95% CI 0.65 to 1.41). Among patients with high recruitability by the recruitment-to-inflation (R/I) ratio, the hazard ratio was 0.49 (95% CI 0.26 to 0.91) (<a href="https://doi.org/10.1093/ajrccm/aamaf125">Yuan 2026</a>, the EITVent trial). This subgroup finding should be interpreted cautiously.</p>
 
     <h2>Scoring in the challenge</h2>
-    <p>The challenge scores a setting by the share of the lung that is open and within its strain limit, minus the share that is overdistended. The target is the lowest PEEP that comes within 3 percentage points of the best result. We chose the lowest because higher PEEP has circulatory costs that the model leaves out. Tidal volumes above 6 mL/kg lose points and are never the target. Without that rule, the model would allow 10 mL/kg in a recruitable lung, which conflicts with the mortality difference between 6 and 12 mL/kg in patients (<a href="https://doi.org/10.1056/NEJM200005043421801">ARMA 2000</a>). The seven patients are fictional.</p>
-    <p>In the patient with a stiff chest wall, the target PEEP is high because pleural pressure is high. Setting PEEP by esophageal pressure did not improve outcomes compared with an empirical high-PEEP strategy in 200 patients (<a href="https://doi.org/10.1001/jama.2019.0555">Beitler 2019</a>).</p>
+    <p>We rate each setting by the share of the lung that stays open within its strain limit, minus the share that is overdistended. The target is the lowest PEEP that comes within 3 percentage points of the best result. We chose the lowest because higher PEEP reduces venous return and loads the right ventricle, which the model leaves out. At that PEEP, we use the largest tidal volume up to 6 mL/kg that still qualifies.</p>
+    <div class="wide"><table><thead><tr><th>What costs points</th><th>Points lost</th></tr></thead><tbody>
+      <tr><th>Each 1% of the lung by which the rating falls short of the target</th><td>4</td></tr>
+      <tr><th>Each cmH2O of PEEP above the target</th><td>2</td></tr>
+      <tr><th>Each mL/kg of tidal volume above 6</th><td>10</td></tr>
+      <tr><th>Each mL/kg of tidal volume below the target</th><td>5</td></tr>
+      <tr><th>Looking at a hidden lung with a CT</th><td>10</td></tr>
+    </tbody></table></div>
+    <p>These points are teaching choices and do not come from a trial. The model alone would allow 10 mL/kg in a recruitable lung, as it shows strain and does not show injury over days. We limit tidal volume to 6 mL/kg because mortality was lower at 6 mL/kg than at 12 mL/kg in patients (<a href="https://doi.org/10.1056/NEJM200005043421801">ARMA 2000</a>). Smaller breaths lose points because the breathing rate rises to as much as 30 breaths/min and more of each breath is wasted in dead space, and the model does not show carbon dioxide.</p>
+    <p>For the hidden patients, we suggest the highest PEEP that keeps driving pressure within about 0.5 cmH2O of its lowest value. At 6 mL/kg, this rule scores at least 75 points in all seven patients. It is a rule for this game and has not been tested in patients. Each round draws five of the seven patients, who are all fictional. When you lower PEEP, the lung starts again from the same condition, so lung opened at a higher PEEP does not carry over.</p>
+    <p>In the patient with a stiff chest wall, the target PEEP is high because pleural pressure is high. Setting PEEP by esophageal pressure did not improve outcomes compared with an empirical high-PEEP strategy in 200 patients with moderate to severe ARDS, who were not selected for a stiff chest wall (<a href="https://doi.org/10.1001/jama.2019.0555">Beitler 2019</a>).</p>
 
     <h2>Model</h2>
     <p>Each lung contains 16,000 units stacked from ventral to dorsal under a gradient of superimposed pressure. Every unit has an opening and a closing pressure and moves between states at a rate that depends on how far the local transpulmonary pressure lies above its opening pressure or below its closing pressure (<a href="https://doi.org/10.1152/japplphysiol.01274.2001">Bates and Irvin 2002</a>). Open units share one stress–strain curve that reaches a strain of 1 at a transpulmonary pressure of 13.5 cmH2O and a maximum strain of 2. Stress is multiplied by 1.6 in open units bordering airless ones. This multiplier is a modeling assumption that borrows the CT threshold for inhomogeneity (<a href="https://doi.org/10.1164/rccm.201308-1567OC">Cressoni 2014</a>). The strain limit is centered on 1.5, with some variation between units. That value is the lower end of the injurious range in healthy pigs (<a href="https://doi.org/10.1164/rccm.201010-1757OC">Protti 2011</a>).</p>

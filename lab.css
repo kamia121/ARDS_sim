@@ -132,7 +132,7 @@ p.intro{margin:0 0 12px}
 .states{display:flex;height:26px;margin:0 10px 10px;background:#000}
 .states i{display:block;overflow:hidden;font:500 12px/26px "IBM Plex Mono",monospace;text-align:center;color:#0d1110;transition:width .25s}
 .states .safe{background:#83bccd}.states .over{background:#e8793f}.states .cyclic{background:#b38cfa}.states .closed{background:#8a3234;color:#f3e6e4}.states .consolidated{background:#3f2a33;color:#d9c9cf}
-[data-view=play] .lesson-read,[data-view=play] .extra,.patients:not(.all) .extra,[data-view=play] .flow,[data-view=play] .patient select{display:none}
+[data-view=play] .lesson-read,[data-view=play] .extra,.patients:not(.all) .extra:not(.key),[data-view=play] .flow,[data-view=play] .patient select{display:none}
 .rush .patient header::after{content:"Time running fast";font-size:12px;color:var(--mon-axis);margin-left:auto}
 #more{margin-top:12px}
 .where{margin:8px 0 0 252px}
@@ -152,3 +152,4 @@ summary{cursor:pointer;color:var(--link);padding:6px 0}
 @media(max-width:900px){.bench{grid-template-columns:1fr}.legend,.where{margin-left:0}.patients{order:-2}.answer{order:-1}.one .lung{aspect-ratio:1.25;max-height:none}#play-controls{grid-template-columns:1fr 1fr}.answer{grid-template-columns:1fr}}
 @media(max-width:620px){main{padding:12px 12px 40px}.masthead{padding:8px 12px 0;justify-content:space-between}.masthead nav{order:3;flex-basis:100%}.patients,.pair{grid-template-columns:1fr}.lung{aspect-ratio:.86}}
 @media (min-width:901px){#scenarios{flex-wrap:wrap;overflow:visible}}
+#results th small{display:block;font-weight:400;color:var(--muted)}

@@ -12,6 +12,11 @@ try {
     assert.ok(await lit(page) > .3, `${width}: the lung is drawn`);
     await page.locator('#play-controls input').first().focus(); await page.keyboard.press('ArrowRight'); await page.click('#lock'); assert.match(await page.innerText('#verdict'), /The target for this lung was PEEP \d+/);
     await page.click('#verdict button'); await page.click('#lock'); await page.click('#verdict button'); assert.ok(await page.locator('.covered').count(), 'the third lung is hidden');
+    await page.click('#lock'); await page.click('[data-view-link=guide]'); await page.waitForSelector('#guide', { state: 'visible' }); await page.click('[data-view-link=play]'); await page.waitForSelector('#play', { state: 'visible' });
+    assert.match(await page.innerText('#round'), /4 of 5/, `${width}: a scored patient is not played again`);
+    await page.click('#lock'); await page.click('#verdict button'); await page.click('#lock'); await page.click('#verdict button'); assert.equal(await page.locator('#results tbody tr').count(), 5);
+    await page.click('#skip-lesson'); await page.waitForSelector('.lesson', { state: 'visible' }); assert.ok(await page.locator('.stage').first().isVisible(), `${width}: the lungs show in a lesson opened from the results`);
+    await page.goto(`${url}#baby`); assert.ok(await page.locator('.reads .key').first().isVisible(), `${width}: the lesson shows the measurement it asks about`);
     await page.goto(`${url}#eit`); await page.click('#choices button'); await page.click('#apply'); await page.waitForSelector('#answer .lead', { timeout: 40000 });
     const fits = await page.evaluate(() => { const maps = [...document.querySelectorAll('.eit .map')].map(m => m.getBoundingClientRect()); return document.documentElement.scrollWidth <= innerWidth && maps.every((a, i) => maps.every((b, j) => i >= j || a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top)); });
     assert.ok(fits, `${width}: EIT maps do not overlap and the page does not scroll sideways`);
