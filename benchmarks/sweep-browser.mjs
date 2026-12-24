@@ -7,7 +7,7 @@ const server=spawn(process.execPath,['scripts/serve.mjs'],{stdio:['ignore','pipe
 const browser=await chromium.launch({headless:true});
 try{
  const page=await browser.newPage({viewport:{width:1280,height:900}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
- await page.goto('http://127.0.0.1:5173');await page.waitForFunction(()=>window.ardsResults?.[0].trajectory);
+ await page.goto('http://127.0.0.1:5173/workbench.html');await page.waitForFunction(()=>window.ardsResults?.[0].trajectory);
  assert.equal(await page.getByText('Why it matters',{exact:false}).count(),0);
  for(const k of ['a','b']){assert.equal(await page.locator('#map-'+k).evaluate(el=>Boolean(el.compareDocumentPosition(document.getElementById('pressures-'+el.id.at(-1)))&Node.DOCUMENT_POSITION_FOLLOWING)),true);assert.match(await page.locator('#pressures-'+k).textContent(),/Esophageal surrogate · Pes/);}
  await page.locator('#sweep').click();await page.waitForFunction(()=>window.ardsSweepIndex>=1&&window.ardsSweep);

@@ -51,14 +51,14 @@ test('Substantial aeration loss is explained as derecruitment with distension co
 test('Lower driving pressure with decreased delivered volume is not a like-for-like comparison',()=>{
   const x=explainComparison({openEE:.5,dp:16,over:.1,crs:26,vtDelivered:420},{...pressure,openEE:.56,dp:10,over:.1,crs:30,vtDelivered:300});
   assert.match(x.changes,/Delivered tidal volume 420 → 300 mL/);
-  assert.match(x.meaning,/not a like-for-like comparison at equal volume/);
+  assert.match(x.meaning,/smaller delivered breath can require less driving pressure/);
   assert.doesNotMatch(x.meaning,/recruitment benefit/);
 });
 test('Equal-volume recruitment avoids clinical-benefit language',()=>{
   const x=explainComparison({openEE:.5,dp:16,over:.1,vtDelivered:420},{...pressure,openEE:.6,dp:12,over:.1,vtDelivered:420.5});
   assert.match(x.meaning,/similar delivered volume/);
   assert.match(x.meaning,/does not establish clinical benefit/);
-  assert.doesNotMatch(x.meaning,/not a like-for-like/);
+  assert.doesNotMatch(x.meaning,/smaller delivered breath can require less driving pressure/);
   assert.doesNotMatch(x.meaning,/consistent with recruitment benefit/);
 });
 test('Baseline-only pressure limitation keeps the ceiling caveat',()=>{
@@ -69,8 +69,8 @@ test('Baseline-only pressure limitation keeps the ceiling caveat',()=>{
 test('display-volume tolerance boundary is explicit and does not claim equivalence when volume is missing',()=>{
  const before={openEE:.5,dp:16,over:.1,vtDelivered:420};
  const after={...pressure,openEE:.6,dp:12,over:.1,vtDelivered:420+VT_DISPLAY_TOLERANCE_ML};
- assert.doesNotMatch(explainComparison(before,after).meaning,/not a like-for-like/);
- assert.match(explainComparison(before,{...after,vtDelivered:after.vtDelivered+.01}).meaning,/not a like-for-like/);
+ assert.doesNotMatch(explainComparison(before,after).meaning,/smaller delivered breath can require less driving pressure/);
+ assert.match(explainComparison(before,{...after,vtDelivered:after.vtDelivered+.01}).meaning,/smaller delivered breath can require less driving pressure/);
  assert.doesNotMatch(explainComparison({...before,vtDelivered:undefined},{...after,vtDelivered:undefined}).meaning,/at similar delivered volume/);
 });
 

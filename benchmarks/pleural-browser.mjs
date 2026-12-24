@@ -6,7 +6,7 @@ const server=spawn(process.execPath,['scripts/serve.mjs'],{stdio:['ignore','pipe
 const browser=await chromium.launch({headless:true});
 try{
  const page=await browser.newPage({viewport:{width:1280,height:900}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
- await page.goto('http://127.0.0.1:5173');await page.waitForFunction(()=>window.ardsResults?.[0].trajectory.pleural);
+ await page.goto('http://127.0.0.1:5173/workbench.html');await page.waitForFunction(()=>window.ardsResults?.[0].trajectory.pleural);
  assert.equal(await page.locator('.all-pressures').first().evaluate(e=>e.open),false);
  assert.equal(await page.locator('#map-a').evaluate(e=>Boolean(e.compareDocumentPosition(document.getElementById('pressures-a'))&Node.DOCUMENT_POSITION_FOLLOWING)),true);
  assert.match(await page.locator('#stretch-scope').textContent(),/not a count of injured lung/);

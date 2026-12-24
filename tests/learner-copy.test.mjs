@@ -33,7 +33,7 @@ test('extra-air release is referenced to resting PEEP, not the start of this rec
 test('simple mode and explanation layers stay available without redefining the model',()=>{
  for(const mode of [RECRUITMENT_COPY,AIRFLOW_COPY]){assert.ok(mode.sections.length>=4);assert.ok(mode.numbers.length>=4);for(const x of mode.sections)assert.ok(x.text.split(/\s+/).length<=70);}
  for(const text of Object.values(ELI5_COPY))assert.ok(text.split(/\s+/).length<=80);
- assert.match(RECRUITMENT_COPY.sections.map(x=>x.text).join(' '),/not the percentage of lung that is injured/);
+ assert.match(RECRUITMENT_COPY.sections.map(x=>x.text).join(' '),/This percentage does not measure injury/);
  assert.match(AIRFLOW_COPY.sections.map(x=>x.text).join(' '),/earlier breath/);
  assert.match(AIRFLOW_COPY.numbers.map(x=>x.scope).join(' '),/isolated formula as an exact prediction/);
 });

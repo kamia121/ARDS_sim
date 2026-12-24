@@ -6,11 +6,11 @@ try{
  const args=process.env.CHROME_ARGS_FILE?JSON.parse(await fs.readFile(process.env.CHROME_ARGS_FILE,'utf8')):[];
  browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_EXECUTABLE_PATH||undefined,args});
  const page=await browser.newPage({viewport:{width:1280,height:900}});const errors=[];page.on('pageerror',e=>errors.push(e.message));
- await page.goto('http://127.0.0.1:5173');await page.waitForFunction(()=>!document.getElementById('apply-adjustment').disabled);
- assert.equal(await page.title(),'ARDS Sim | Regional lung mechanics');assert.equal(await page.locator('h1').textContent(),'Regional lung mechanics');
+ await page.goto('http://127.0.0.1:5173/workbench.html');await page.waitForFunction(()=>!document.getElementById('apply-adjustment').disabled);
+ assert.equal(await page.title(),'ARDS Sim workbench | Regional lung mechanics');assert.equal(await page.locator('h1').textContent(),'Regional lung mechanics');
  assert.equal(await page.locator('.wordmark').textContent(),'ARDS Sim');
  assert.equal(await page.locator('.edition').count(),0);
- assert.match(await page.locator('#lesson-objective').textContent(),/open.*stretch/);
+ assert.match(await page.locator('#lesson-objective').textContent(),/recruit.*expand/);
  assert.match(await page.locator('#lesson-prediction').textContent(),/PEEP 8 → 12/);
  await page.locator('#patient-a .unit-inspection summary').click();await page.locator('#unit-select-a').fill('0');
  assert.match(await page.locator('#unit-a').textContent(),/Region 0:/);
@@ -45,7 +45,7 @@ try{
  assert.match(await page.locator('#lesson-reflection').textContent(),/volume.*delivered|delivered.*volume/i);
  await page.locator('#scenario-details').evaluate(el=>el.open=true);await page.locator('#guided-mode').uncheck();await page.locator('#rr').evaluate(el=>{el.value='21';el.dispatchEvent(new Event('input'));});
  await page.waitForFunction(()=>window.ardsResults[0].settings.rr===21);assert.match(await page.locator('#status').textContent(),/Prior recruitment state retained/);
- await page.goto('http://127.0.0.1:5173/?peep=16&vt=7&seed-a=23');await page.waitForFunction(()=>window.ardsResults);
+ await page.goto('http://127.0.0.1:5173/workbench.html?peep=16&vt=7&seed-a=23');await page.waitForFunction(()=>window.ardsResults);
  assert.equal(await page.locator('#peep').inputValue(),'16');assert.equal(await page.locator('#vt').inputValue(),'7');assert.equal(await page.locator('#seed-a').inputValue(),'23');
  assert.equal(await page.locator('#apply-adjustment').isDisabled(),true);
  assert.match(await page.locator('#baseline-status').textContent(),/Custom scenario/);
@@ -87,7 +87,7 @@ try{
    set onmessage(handler){window.__deliver=data=>handler({data});super.onmessage=event=>{if(event.data.type==='compare'&&window.__hold)window.__held.push(event.data);else handler(event);};}
   };
  });
- await race.goto('http://127.0.0.1:5173');await race.waitForFunction(()=>window.__held.length===1);
+ await race.goto('http://127.0.0.1:5173/workbench.html');await race.waitForFunction(()=>window.__held.length===1);
  const staleId=await race.evaluate(()=>window.__held[0].id);
  await race.locator('#peep').evaluate(el=>{el.value=14;el.dispatchEvent(new Event('input'));});
  await race.locator('#kind-b').selectOption('wall');
@@ -113,6 +113,6 @@ try{
  assert.equal(await race.evaluate(()=>window.ardsRenderCounter),acceptedCount);
  assert.equal(await race.locator('#apply-adjustment').isDisabled(),false);
  await race.close();assert.deepEqual(errors,[]);
- const result={date:new Date().toISOString(),provenance:{checkpoint:execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),scriptSha256:createHash('sha256').update(await fs.readFile('benchmarks/teaching-browser.mjs')).digest('hex'),sourceSha256:Object.fromEntries(await Promise.all(['src/app.js','src/playback.js','src/worker.js','src/session.js','src/engine.js','src/teaching.js','index.html','styles.css'].map(async file=>[file,createHash('sha256').update(await fs.readFile(file)).digest('hex')]))),workingTree:'integration changes present at run'},checks:['professional title and name','same-seed guided baseline','PEEP adjustment with two patient explanations','accessible compliance definition','wall comparison with pleural-pressure explanation','tidal-volume comparison','explicit state-retaining history mode','scenario link settings preserved','single-control lesson adjustment restored after free exploration','multiple-control attribution caveat','per-lesson objective and reflection','ARDS Sim branding without edition label','reference palette and persistent light/dark theme','system dark preference','320/390/1280 layouts in both themes','body-weight change invalidates comparison','keyboard unit selection and current details after adjustment','disconnected inspiratory/expiratory PV paths','consistent distension labels','custom scenario cannot silently become a lesson baseline','pending baseline edits and history toggle cancel baseline capture','stale errors ignored','view-only inputs preserve baseline','no page errors']};
+ const result={date:new Date().toISOString(),provenance:{checkpoint:execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),scriptSha256:createHash('sha256').update(await fs.readFile('benchmarks/teaching-browser.mjs')).digest('hex'),sourceSha256:Object.fromEntries(await Promise.all(['src/app.js','src/playback.js','src/worker.js','src/session.js','src/engine.js','src/teaching.js','workbench.html','styles.css'].map(async file=>[file,createHash('sha256').update(await fs.readFile(file)).digest('hex')]))),workingTree:'integration changes present at run'},checks:['professional title and name','same-seed guided baseline','PEEP adjustment with two patient explanations','accessible compliance definition','wall comparison with pleural-pressure explanation','tidal-volume comparison','explicit state-retaining history mode','scenario link settings preserved','single-control lesson adjustment restored after free exploration','multiple-control attribution caveat','per-lesson objective and reflection','ARDS Sim branding without edition label','reference palette and persistent light/dark theme','system dark preference','320/390/1280 layouts in both themes','body-weight change invalidates comparison','keyboard unit selection and current details after adjustment','disconnected inspiratory/expiratory PV paths','consistent distension labels','custom scenario cannot silently become a lesson baseline','pending baseline edits and history toggle cancel baseline capture','stale errors ignored','view-only inputs preserve baseline','no page errors']};
  await fs.writeFile('benchmarks/results-teaching-browser.json',JSON.stringify(result,null,2));console.log(JSON.stringify(result,null,2));
 }finally{await browser?.close();server.kill();}

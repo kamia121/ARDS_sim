@@ -10,7 +10,7 @@ const browser=await chromium.launch({headless:true});
 try{
  const page=await browser.newPage({viewport:{width:1280,height:900}}),errors=[];
  page.on('pageerror',e=>errors.push(e.message));
- await page.goto('http://127.0.0.1:5173');await page.waitForFunction(()=>window.ardsResults?.[0].trajectory);
+ await page.goto('http://127.0.0.1:5173/workbench.html');await page.waitForFunction(()=>window.ardsResults?.[0].trajectory);
  assert.equal(await page.locator('#play-breath').getAttribute('aria-pressed'),'false');
  const start=await page.locator('#map-a').evaluate(el=>el.toDataURL());
  await page.locator('#ei').click();assert.notEqual(await page.locator('#map-a').evaluate(el=>el.toDataURL()),start);
