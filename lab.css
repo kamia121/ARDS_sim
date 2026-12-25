@@ -130,10 +130,12 @@ p.intro{margin:0 0 12px}
 .covered .stage::after{content:"The lung is hidden. Use the pressures.";position:absolute;inset:0;display:grid;place-items:center;text-align:center;background:var(--mon-panel);color:var(--mon-axis);font-size:16px;padding:20px}
 .covered .states{display:none}
 .states{display:flex;height:26px;margin:0 10px 10px;background:#000}
-.states i{display:block;overflow:hidden;font:500 12px/26px "IBM Plex Mono",monospace;text-align:center;color:#0d1110;transition:width .25s}
+.states i{display:block;overflow:hidden;font:500 12px/26px "IBM Plex Mono",monospace;text-align:center;color:#0d1110;transition:width .5s ease-out}
 .states .safe{background:#83bccd}.states .over{background:#e8793f}.states .cyclic{background:#b38cfa}.states .closed{background:#8a3234;color:#f3e6e4}.states .consolidated{background:#3f2a33;color:#d9c9cf}
 [data-view=play] .lesson-read,[data-view=play] .extra,.patients:not(.all) .extra:not(.key),[data-view=play] .flow,[data-view=play] .patient select{display:none}
-.rush .patient header::after{content:"Time running fast";font-size:12px;color:var(--mon-axis);margin-left:auto}
+.rush .strip,.rush .reads dd{opacity:.4}
+.strip,.reads dd{transition:opacity .3s}
+.rush .patient header::after{content:"Settling at the new setting";font-size:12px;color:var(--mon-axis);margin-left:auto}
 #more{margin-top:12px}
 .where{margin:8px 0 0 252px}
 .compare{border-top:3px solid var(--p);padding-top:8px;min-width:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 10px;align-items:center;align-content:start}

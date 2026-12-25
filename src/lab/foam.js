@@ -127,10 +127,14 @@ export class Foam {
     this.lenses = [{ at: [.72, -.5], zoom: 5.5 }, { at: [.62, .6], zoom: 5.5 }];
     canvas.addEventListener('webglcontextlost', e => e.preventDefault());
   }
-  setLung(lung) {
-    this.lung = lung; this.pack = new Packing(lung); this.vol = new Float32Array(lung.n); this.buf = new Float32Array(lung.n * 9); this.cyclic = new Float32Array(lung.n); this.fresh = true;
+  /** keep: the same lung starting again, so the picture eases from where it is. */
+  setLung(lung, keep = false) {
+    if (keep && this.lung?.n === lung.n) { this.lung = lung; return; }
+    this.lung = lung; this.gas = new Float32Array(lung.n); this.rest = null; this.back = 0; this.pack = new Packing(lung); this.vol = new Float32Array(lung.n); this.buf = new Float32Array(lung.n * 9); this.cyclic = new Float32Array(lung.n); this.fresh = true;
     this.jitter = Float32Array.from({ length: lung.n }, (_, i) => .15 * (((i * 7919) % 997) / 498.5 - 1));
   }
+  /** While time runs fast, the picture eases toward the lung at the end of a breath out (gas in each unit, mL). Null returns it to the live breath. */
+  settle(gas) { if (this.rest && !gas) this.back = .6; this.rest = gas; }
   setCyclic(ei, ee) { const c = this.cyclic; for (let i = 0; i < c.length; i++) c[i] = ei[i] && !ee[i] ? 1 : 0; }
   resize() {
     const { gl, canvas } = this, dpr = Math.min(Foam.limit, devicePixelRatio || 1), W = Math.round(canvas.clientWidth * dpr), H = Math.round(canvas.clientHeight * dpr); if (W === this.W && H === this.H) return;
@@ -148,15 +152,16 @@ export class Foam {
     const boxes = wide ? [[cx - d / 2, H / 4 - d / 2], [cx - d / 2, 3 * H / 4 - d / 2]] : [[W / 4 - d / 2, h], [3 * W / 4 - d / 2, h]];
     return [at(wide ? 0 : (W - w) / 2, wide ? (H - h) / 2 : 0, w, h, [0, 0, z / ASPECT, z], 0), ...this.lenses.map((l, i) => at(...boxes[i], d, d, [l.at[0] * k, l.at[1] * k, z * l.zoom, z * l.zoom], 1))];
   }
-  draw() {
-    const { gl, lung, pack, buf, vol } = this; if (!lung || !this.canvas.clientWidth) return; this.resize();
+  draw(dt = 0) {
+    const { gl, lung, pack, buf, vol, gas, rest } = this; if (!lung || !this.canvas.clientWidth) return; this.resize();
     const tissue = lung.p.tissue / lung.n, { open, bin, strain, v0, kindOf, n } = lung, { unit } = pack;
-    for (let q = 0; q < n; q++) { const i = unit[q]; vol[q] = tissue + (open[i] ? v0[i] * (1 + strain[bin[i]]) : 0); }
+    const ease = this.fresh || !dt && !rest ? 1 : rest ? 1 - Math.exp(-dt / .45) : this.back > dt ? dt / this.back : 1; if (!rest) this.back = Math.max(0, this.back - dt);
+    for (let q = 0; q < n; q++) { const i = unit[q], to = rest ? rest[i] : open[i] ? v0[i] * (1 + strain[bin[i]]) : 0; gas[i] = ease === 1 ? to : gas[i] + (to - gas[i]) * ease; vol[q] = tissue + gas[i]; }
     pack.update(vol, this.fresh ? 80 : 3); this.fresh = false;
     for (let q = 0, k = 0; q < n; q++, k += 9) {
       const i = unit[q]; buf[k] = pack.x[q]; buf[k + 1] = pack.y[q]; buf[k + 2] = pack.r[q] * 1.08; buf[k + 3] = 0;
-      const s = open[i] ? strain[bin[i]] : 0; buf[k + 4] = Math.max(0, Math.min(1, (s + (s > .9 ? this.jitter[i] : 0)) / 2)); buf[k + 5] = kindOf[i] === 2 ? 1 : 0; buf[k + 6] = this.cyclic[i];
-      buf[k + 7] = this.ct ? (vol[q] - tissue) / vol[q] : open[i]; buf[k + 8] = i;
+      const shown = gas[i] > .5 * v0[i] ? 1 : 0, s = shown ? gas[i] / v0[i] - 1 : 0; buf[k + 4] = Math.max(0, Math.min(1, (s + (s > .9 ? this.jitter[i] : 0)) / 2)); buf[k + 5] = kindOf[i] === 2 ? 1 : 0; buf[k + 6] = this.cyclic[i];
+      buf[k + 7] = this.ct ? (vol[q] - tissue) / vol[q] : shown; buf[k + 8] = i;
     }
     const views = this.views();
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo); gl.viewport(0, 0, this.W, this.H); gl.clearColor(0, 0, 0, 0); gl.clearDepth(1); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LESS); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
