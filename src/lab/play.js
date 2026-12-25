@@ -34,7 +34,7 @@ export function initPlay({ $, el, patient, reveal, rush, cover, press }) {
   function adjust(done) {
     if (phase !== 'set') return;
     // Lung that high pressure has opened tends to stay open, so coming back down starts again from the same lung.
-    if (done && setting.peep < peak) { peak = setting.peep; patient.restart(caseOf(round[k].id), ventFor(setting)); } else { peak = Math.max(peak, setting.peep); patient.set(ventFor(setting)); }
+    if (done && setting.peep < peak) { peak = setting.peep; patient.restart(caseOf(round[k].id), ventFor(setting), 8, true); } else { peak = Math.max(peak, setting.peep); patient.set(ventFor(setting)); }
     rush(3); clearTimeout(timer); timer = setTimeout(note, 3100); drawTried(true);
   }
   /** Keeps the driving pressure measured at each PEEP, as one would at the bedside. */
@@ -62,7 +62,7 @@ export function initPlay({ $, el, patient, reveal, rush, cover, press }) {
   function lock() {
     if (phase !== 'set') return; phase = 'shown'; clearTimeout(timer); $('play').dataset.phase = phase; const { id } = round[k], c = caseOf(id), r = score(id, setting, ct); points.push({ ...r, id });
     for (const x of [peep, vt]) x.range.disabled = true; $('lock').hidden = $('scan').hidden = true; cover(false);
-    patient.restart(c, ventFor(setting)); reveal(c, ventFor(r.best)); rush(3);
+    patient.restart(c, ventFor(setting), 8, true); reveal(c, ventFor(r.best)); rush(3);
     $('verdict').hidden = false;
     $('verdict').replaceChildren(el('h2', { textContent: `${verdict(r.points)}: ${r.points} points` }), el('p', { textContent: `You chose ${name(setting)}. The target for this lung was ${name(r.best)}.` }), ...feedback(r).map(textContent => el('p', { textContent })), el('p', {}, el('strong', { textContent: `${c.lung.name}. ` }), c.why),
       el('button', { type: 'button', className: 'primary', textContent: k === 4 ? 'See all five' : 'Next patient', onclick: () => { next(); $('play').scrollIntoView({ block: 'start' }); } }));

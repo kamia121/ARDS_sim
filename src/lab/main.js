@@ -63,9 +63,9 @@ const patients = NAMES.map((name, i) => {
   return p;
 });
 /** kind is the name of a patient, or a challenge case with its own lung and seed. */
-function load(p, kind, vent, breaths = 12, regional = false) {
-  const own = typeof kind === 'object'; p.kind = kind; p.regional = regional; if (!own) p.select.value = kind; p.vent = { ...DEFAULT_VENT, ...vent }; p.sim = new Sim(own ? new Lung(kind.lung, kind.seed) : new (regional ? RegionalLung : Lung)(kind, SEED), p.vent); p.sim.run(breaths, .02); p.base = p.sim.breath; p.settled = null; p.shown = -1; p.paw.clear(); p.flow.clear();
-  p.foam?.setLung(p.sim.lung); p.start = JSON.stringify(p.vent); describeVent(p); readouts(p);
+function load(p, kind, vent, breaths = 12, regional = false, keep = false) {
+  const own = typeof kind === 'object'; p.kind = kind; p.regional = regional; if (!own) p.select.value = kind; p.vent = { ...DEFAULT_VENT, ...vent }; p.sim = new Sim(own ? new Lung(kind.lung, kind.seed) : new (regional ? RegionalLung : Lung)(kind, SEED), p.vent); p.sim.run(breaths, .02); p.base = p.sim.breath; p.settled = null; p.shown = -1;
+  p.foam?.setLung(p.sim.lung, keep); p.start = JSON.stringify(p.vent); describeVent(p); if (!keep) { p.paw.clear(); p.flow.clear(); readouts(p); }
 }
 function describeVent(p) {
   const v = p.vent; p.line.textContent = v.mode === 'vc' ? `VC  PEEP ${v.peep}  VT ${v.vt} mL/kg  RR ${v.rr}` : `APRV  ${v.phigh}/${v.plow}  T high ${v.thigh} s  release to ${pct(v.term)} of peak flow`;
@@ -210,8 +210,11 @@ function drawLoops() {
 
 /* ---------- playback ---------- */
 let playing = !matchMedia('(prefers-reduced-motion: reduce)').matches, speed = 1, last = 0, owed = 0, hurry = 0;
-/** Runs time 20 times faster for a few seconds, so that a new setting takes effect while the player watches. */
-const rush = seconds => { if (playing) hurry = seconds; else { patients.forEach(p => { if (shown(p)) { p.sim.run(20, .02); readouts(p); } }); redraw = true; } };
+/**
+ * Runs time 20 times faster for a few seconds, so that a new setting takes effect while the player watches. Breaths at that
+ * speed would flash, so the lung eases between ends of breaths out, and the numbers and traces wait until it has settled.
+ */
+const rush = seconds => { if (playing) hurry = seconds; else { patients.forEach(p => { if (shown(p)) { p.sim.run(20, .02); p.foam?.settle(null); p.paw.clear(); p.flow.clear(); readouts(p); } }); redraw = true; } };
 const shown = p => !p.root.hidden;
 const setSpeed = x => { speed = x; press(document.querySelectorAll('[data-speed]'), b => +b.dataset.speed === x); };
 const showPlay = () => { $('play-pause').textContent = playing ? 'Pause' : 'Play'; };
@@ -224,10 +227,20 @@ let redraw = true; addEventListener('resize', () => { redraw = dirty = true; });
 /** Lowers the resolution of the lung picture if the browser cannot keep up. */
 let previous = 0, average = 16;
 function slow(now) { const gap = now - previous; previous = now; if (gap > 250) return; average += (gap - average) * .02; if (average > 34 && Foam.limit > 1) { Foam.limit = Math.max(1, Foam.limit - .5); average = 16; } }
+let settling = false, barAt = 0;
 function frame(now) {
   requestAnimationFrame(frame); const dt = Math.min(.1, (now - last) / 1000); last = now; if ($('simulator').hidden) return;
-  slow(now); if (playing) { hurry -= dt; const fast = hurry > 0; owed += dt * (fast ? 20 : speed); $('simulator').classList.toggle('rush', fast); const n = Math.floor(owed / .01); owed -= n * .01; for (const p of patients) { if (!shown(p)) continue; for (let k = 0; k < n; k++) { p.sim.tick(.01); p.paw.push(p.sim.t, [p.sim.paw, p.sim.lung.pa]); p.flow.push(p.sim.t, [p.sim.flow / 1000]); } readouts(p); } }
-  if (playing || redraw || dirty) { for (const p of patients) { if (!shown(p)) continue; if (p.seen && !p.covered) p.foam?.draw(); p.paw.draw(); p.flow.draw(); } redraw = false; }
+  slow(now);
+  if (playing) {
+    hurry -= dt; const fast = hurry > 0, done = settling && !fast; owed += dt * (fast ? 20 : speed); settling = fast; $('simulator').classList.toggle('rush', fast);
+    const n = Math.floor(owed / .01); owed -= n * .01; const bar = fast && now - barAt > 500; if (bar) barAt = now;
+    for (const p of patients) {
+      if (!shown(p)) continue; if (done) { p.paw.clear(); p.flow.clear(); }
+      for (let k = 0; k < n; k++) { p.sim.tick(.01); if (!fast) { p.paw.push(p.sim.t, [p.sim.paw, p.sim.lung.pa]); p.flow.push(p.sim.t, [p.sim.flow / 1000]); } }
+      p.foam?.settle(fast ? p.sim.lastEE.gas : null); if (bar && p.sim.breath.vtkg >= 1) p.bar.show(p.sim.breath.states); if (!fast) readouts(p);
+    }
+  }
+  if (playing || redraw || dirty) { for (const p of patients) { if (!shown(p)) continue; if (p.seen && !p.covered) p.foam?.draw(playing ? dt : 0); p.paw.draw(); p.flow.draw(); } redraw = false; }
   if (dirty) { dirty = false; if (view !== 'play') { if (panel === 'pv') drawLoops(); if (panel === 'eit') drawEit(); if (panel === 'regions') drawRelease(); if (panel === 'compare') drawCompare(); } }
 }
 
@@ -238,7 +251,7 @@ $('theme').onclick = () => { const next = theme() === 'dark' ? 'light' : 'dark';
 dark.addEventListener('change', showTheme);
 const PAGES = ['guide', 'evidence']; let view = null;
 const play = initPlay({ $, el, press, rush,
-  patient: { restart: (c, vent, breaths = 0) => { const p = patients[0]; load(p, c, ventFor(START), 8); p.vent = { ...DEFAULT_VENT, ...vent }; p.sim.setVent(vent); if (breaths) { p.sim.run(breaths, .02); readouts(p); } describeVent(p); redraw = true; }, set: vent => { patients[0].vent = { ...DEFAULT_VENT, ...vent }; patients[0].sim.setVent(vent); describeVent(patients[0]); }, breath: () => patients[0].sim.breath },
+  patient: { restart: (c, vent, breaths = 0, keep = false) => { const p = patients[0]; load(p, c, ventFor(START), 8, false, keep); p.vent = { ...DEFAULT_VENT, ...vent }; p.sim.setVent(vent); if (breaths) { p.sim.run(breaths, .02); if (!keep) readouts(p); } describeVent(p); redraw = true; }, set: vent => { patients[0].vent = { ...DEFAULT_VENT, ...vent }; patients[0].sim.setVent(vent); describeVent(patients[0]); }, breath: () => patients[0].sim.breath },
   reveal: (c, vent) => { const [a, b] = patients; b.root.hidden = !c; a.title.textContent = c ? 'Your setting' : 'Your patient'; b.title.textContent = 'Target setting'; $('patients').classList.toggle('one', !c); if (c) { load(b, c, ventFor(START), 8); b.vent = { ...DEFAULT_VENT, ...vent }; b.sim.setVent(vent); describeVent(b); } redraw = true; },
   cover: on => { const p = patients[0]; p.covered = on; p.root.classList.toggle('covered', on); p.shown = -1; readouts(p); redraw = true; } });
 function route() {
