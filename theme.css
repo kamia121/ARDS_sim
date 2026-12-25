@@ -32,9 +32,35 @@
   --axis: var(--muted);
   --ring-air: #4E78A3;
 
-  --flag: var(--accent);             /* outside reference range (text/rule accent) */
+  --flag: #B5431A;                   /* outside reference range (text/rule accent) */
   --flag-bg: #F6E9E2;
   --focus: var(--trace-paw);
+  /* Chart and waveform panels ("monitor") follow the theme. */
+  --mon-bg: #FCFBF7;
+  --mon-panel: #F1EFE8;
+  --mon-border: #D3D0C6;
+  --mon-grid: #E6E3DA;
+  --mon-axis: #5C615A;
+  --mon-text: #202421;
+  --mon-current: #174D82;
+  --mon-snap: #A34332;
+  --mon-flag: #9A4A0C;
+  --mon-hot: #B02E17;
+
+  /* Line colors for overdistension, collapse, the four lung regions. */
+  --lab-over: #B8331F;
+  --lab-collapse: #55645F;
+  --region-1: #8A5A00;
+  --region-2: #1F7A46;
+  --region-3: #1F6CB0;
+  --region-4: #7443B8;
+
+  /* Regional lung-state colors in the workbench. */
+  --open: #1F826D;
+  --cyclic: #9A6500;
+  --over: #B8432F;
+  --closed: #68756F;
+  --expand-mid: #9C7400;
   color-scheme: light;
 }
 
@@ -73,6 +99,27 @@
     --flag: #E5A955;
     --flag-bg: #2B2316;
     --focus: var(--trace-paw);
+    --mon-bg: #111412;
+    --mon-panel: #181C19;
+    --mon-border: #2B312C;
+    --mon-grid: #1E2420;
+    --mon-axis: #8E9389;
+    --mon-text: #ECE9E1;
+    --mon-current: #74B0E4;
+    --mon-snap: #E08A74;
+    --mon-flag: #EB9B52;
+    --mon-hot: #F08A72;
+    --lab-over: #E0705C;
+    --lab-collapse: #A9B5B0;
+    --region-1: #F0C066;
+    --region-2: #8FD0A4;
+    --region-3: #6FB1E6;
+    --region-4: #C39BF2;
+    --open: #259880;
+    --cyclic: #D99629;
+    --over: #CF604E;
+    --closed: #8D9994;
+    --expand-mid: #D9B83F;
     color-scheme: dark;
   }
 }
@@ -111,12 +158,6 @@
   --flag: #E5A955;
   --flag-bg: #2B2316;
   --focus: var(--trace-paw);
-  color-scheme: dark;
-}
-
-/* Warm charcoal "monitor" panels used for PV, flow, and PEEP-sweep plots in both themes.
-   Traces are lightened tints of the pccmlab palette. */
-:root {
   --mon-bg: #111412;
   --mon-panel: #181C19;
   --mon-border: #2B312C;
@@ -124,20 +165,28 @@
   --mon-axis: #8E9389;
   --mon-text: #ECE9E1;
   --mon-current: #74B0E4;
-  --mon-ref: #666B63;
   --mon-snap: #E08A74;
   --mon-flag: #EB9B52;
-  --mon-art: #6FB59E;
+  --mon-hot: #F08A72;
+  --lab-over: #E0705C;
+  --lab-collapse: #A9B5B0;
+  --region-1: #F0C066;
+  --region-2: #8FD0A4;
+  --region-3: #6FB1E6;
+  --region-4: #C39BF2;
+  --open: #259880;
+  --cyclic: #D99629;
+  --over: #CF604E;
+  --closed: #8D9994;
+  --expand-mid: #D9B83F;
+  color-scheme: dark;
 }
 
 :root {
   --a: var(--series-current);
   --b: var(--series-snap);
-  /* Semantic regional lung-state colors (preserved) */
-  --open: #259880;
-  --cyclic: #d99629;
-  --over: #cf604e;
-  --closed: #8d9994;
+  --lab-a: var(--mon-current);
+  --lab-b: var(--mon-snap);
   font-family: "IBM Plex Sans", "Source Sans 3", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
   color: var(--ink);
   background: var(--paper);

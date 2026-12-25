@@ -9,9 +9,10 @@ const mix = (a, b, t) => a.map((x, i) => Math.round(x + (b[i] - x) * t));
 const hex = rgb => '#' + rgb.map(x => x.toString(16).padStart(2, '0')).join('');
 
 // Illustrative display anchors only; not clinical thresholds.
-export function expansionColor(ratio) {
-  if (typeof ratio !== 'number' || !Number.isFinite(ratio) || ratio <= GREEN_END) return hex(GREEN);
-  if (ratio >= RED_START) return hex(RED);
-  if (ratio <= YELLOW_AT) return hex(mix(GREEN, YELLOW, (ratio - GREEN_END) / (YELLOW_AT - GREEN_END)));
-  return hex(mix(YELLOW, RED, (ratio - YELLOW_AT) / (RED_START - YELLOW_AT)));
+/** palette: [green, yellow, red] as [r, g, b], so that the page theme can supply its own shades. */
+export function expansionColor(ratio, [green, yellow, red] = [GREEN, YELLOW, RED]) {
+  if (typeof ratio !== 'number' || !Number.isFinite(ratio) || ratio <= GREEN_END) return hex(green);
+  if (ratio >= RED_START) return hex(red);
+  if (ratio <= YELLOW_AT) return hex(mix(green, yellow, (ratio - GREEN_END) / (YELLOW_AT - GREEN_END)));
+  return hex(mix(yellow, red, (ratio - YELLOW_AT) / (RED_START - YELLOW_AT)));
 }

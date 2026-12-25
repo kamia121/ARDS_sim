@@ -57,7 +57,8 @@ const UNIFIED_PHASE={'Before inspiration':'Start of the last recorded breath. So
 const UNIFIED_ELI5='Each dot represents a lung region. Its area increases as air enters and decreases as air leaves. The amount of open tissue can also change during the breath. At end expiration, a region may still contain considerable gas for two reasons. Some gas would remain at the set PEEP even after flow stopped. Additional gas may remain because the region has not finished emptying. During expiration, a blue ring means regional alveolar pressure is at least 1 cmH2O above PEEP. The ring is a model display cue and has no diagnostic meaning. Red indicates an assumed degree of expansion. It does not indicate tissue injury.';
 const labelFor=(frame,index,trajectory)=>{const name=frameLabel(frame,index,trajectory);return trajectory.kind===UNIFIED_KIND&&name==='Pressure release'?'Start expiration':name;};
 const colors={};
-function refreshColors(){const css=getComputedStyle(document.documentElement);for(const [key,token] of Object.entries({a:'--mon-current',b:'--mon-snap',seriesA:'--a',seriesB:'--b',open:'--open',cyclic:'--cyclic',over:'--over',closed:'--closed',surface:'--surface-2',grid:'--mon-grid',cardGrid:'--grid-fine',axis:'--mon-axis',monFlag:'--mon-flag',monBg:'--mon-bg',monText:'--mon-text',ink:'--ink',ring:'--ring-air'}))colors[key]=css.getPropertyValue(token).trim();}
+let expansionPalette;
+function refreshColors(){const css=getComputedStyle(document.documentElement);for(const [key,token] of Object.entries({a:'--mon-current',b:'--mon-snap',seriesA:'--a',seriesB:'--b',open:'--open',cyclic:'--cyclic',over:'--over',closed:'--closed',surface:'--surface-2',grid:'--mon-grid',cardGrid:'--grid-fine',axis:'--mon-axis',monFlag:'--mon-flag',monBg:'--mon-bg',monText:'--mon-text',mid:'--expand-mid',ink:'--ink',ring:'--ring-air'}))colors[key]=css.getPropertyValue(token).trim();expansionPalette=[colors.open,colors.mid,colors.over].map(c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16)));}
 refreshColors();
 const fmt=(x,n=0)=>{if(!Number.isFinite(x))return '--';const text=x.toFixed(n);return Number(text)===0?Math.abs(x).toFixed(n):text;};
 const pct=x=>Number.isFinite(x)?fmt(x*100)+'%':'--';
@@ -253,7 +254,7 @@ function drawMap(k,result,frame){
     const state=f>OPEN_FILL_MIN?'open':'closed';
     const v=frame?frame.unitVolume[i]:phase==='ei'?u.volumeEI:u.volumeEE;
     const radius=Math.max(1.15,Math.sqrt(Math.max(0,v)*12/Math.PI));
-    ctx.globalAlpha=state==='closed'?.75:.4+.6*f;ctx.fillStyle=state==='open'&&frame?.unitRatio?expansionColor(frame.unitRatio[i]):colors[state];ctx.beginPath();ctx.arc(x,y,radius,0,2*Math.PI);ctx.fill();
+    ctx.globalAlpha=state==='closed'?.75:.4+.6*f;ctx.fillStyle=state==='open'&&frame?.unitRatio?expansionColor(frame.unitRatio[i],expansionPalette):colors[state];ctx.beginPath();ctx.arc(x,y,radius,0,2*Math.PI);ctx.fill();
     if(cyclic){ctx.globalAlpha=1;ctx.strokeStyle=colors.ink;ctx.lineWidth=1.4;ctx.setLineDash([2,2]);ctx.stroke();ctx.setLineDash([]);}
     if(high){ctx.globalAlpha=Math.max(.2,f)*(1-(transitionWeight??0));ctx.strokeStyle=colors.over;ctx.lineWidth=1.2;ctx.strokeRect(x-radius-1,y-radius-1,2*radius+2,2*radius+2);}
     if(flowMode&&u.active&&u.volumeEI-u.relaxedVolume>1e-9&&v-u.relaxedVolume>EXTRA_AIR_RING_FRACTION*(u.volumeEI-u.relaxedVolume)){ctx.globalAlpha=.8;ctx.strokeStyle=colors.ring;ctx.lineWidth=.8;ctx.beginPath();ctx.arc(x,y,radius+1.2,0,2*Math.PI);ctx.stroke();}
@@ -714,7 +715,7 @@ labels();drawSweep();if(params.size){updateLesson();$('baseline-status').textCon
 
 const themeMedia=window.matchMedia('(prefers-color-scheme: dark)');
 function currentTheme(){return document.documentElement.dataset.theme|| (themeMedia.matches?'dark':'light');}
-function updateTheme(){ $('theme-toggle').textContent=currentTheme()==='dark'?'Light mode':'Dark mode';refreshColors();render();}
+function updateTheme(){ $('theme-toggle').textContent=currentTheme()==='dark'?'Light mode':'Dark mode';document.querySelector('meta[name="theme-color"]').content=getComputedStyle(document.documentElement).getPropertyValue('--paper').trim();refreshColors();render();}
 $('theme-toggle').addEventListener('click',()=>{
   const next=currentTheme()==='dark'?'light':'dark';document.documentElement.dataset.theme=next;
   try{localStorage.setItem('ards-theme',next);}catch{}
