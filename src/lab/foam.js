@@ -17,7 +17,7 @@ const VS_FULL = `#version 300 es
 in vec2 corner; out vec2 p; void main(){ p=corner; gl_Position=vec4(corner,0,1); }`;
 const FS_FULL = `#version 300 es
 precision highp float; in vec2 p; out vec4 o;
-uniform sampler2D A,B; uniform vec4 view,rect; uniform float scale,wall,ct,round,walls; uniform vec2 px;
+uniform sampler2D A,B; uniform vec4 view,rect; uniform float scale,wall,ct,round,walls,light; uniform vec2 px;
 float hash(vec2 v){ return fract(sin(dot(v,vec2(127.1,311.7)))*43758.5453); }
 float noise(vec2 v){ vec2 i=floor(v),f=fract(v); f=f*f*(3.-2.*f); return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y); }
 float outer(float y){ return .3+.92*sqrt(max(0.,1.-y*y)); }
@@ -28,13 +28,15 @@ vec3 air(float s){ // strain 0..2 -> cool, amber, red
   return s<.8?mix(c0,c1,s/.8):s<1.2?mix(c1,c2,(s-.8)/.4):mix(c2,c3,clamp((s-1.2)/.35,0.,1.)); }
 void main(){
   vec2 w=p*vec2(1,-1)/view.zw+view.xy; float e=lungEdge(w/scale)*scale; vec2 uv=rect.xy+(p*.5+.5)*rect.zw;
-  float soft=2.*px.y/view.w/rect.w; vec3 bg=vec3(.055,.066,.062);
+  float soft=2.*px.y/view.w/rect.w;
+  // The tissue drawing follows the page theme. The CT density picture keeps its dark field.
+  float day=light*(1.-ct); vec3 bg=mix(vec3(.055,.066,.062),vec3(.988,.984,.969),day);
   // chest wall with ribs, heart and vertebra
-  vec2 t=w/scale; float ch=length(t/vec2(1.42,1.2))-1.; vec3 body=mix(vec3(.24,.20,.19),vec3(.17,.155,.15),smoothstep(-.03,.03,ch))+(.03*noise(t*14.)-.015)*(1.-ct);
-  float rib=smoothstep(.030,.018,abs(ch+.055))*smoothstep(.42,.62,abs(sin(atan(t.y,t.x)*7.+.4))); body=mix(body,vec3(.58,.55,.49),rib*.75);
-  float heart=length((t-vec2(.07,-.27))/vec2(.40,.44)); body=mix(body,mix(vec3(.42,.20,.19),vec3(.27,.13,.13),heart)+.03*noise(t*20.),smoothstep(1.03,.97,heart));
-  float sp=min(length((t-vec2(0.,.80))/vec2(.17,.15)),length((t-vec2(0.,1.03))/vec2(.05,.12))); body=mix(body,vec3(.62,.59,.53)-.10*noise(t*40.),smoothstep(1.05,.96,sp));
-  body=mix(body,vec3(.13,.11,.105),smoothstep(1.1,.9,length((t-vec2(0.,.955))/vec2(.06,.045))));
+  vec2 t=w/scale; float ch=length(t/vec2(1.42,1.2))-1.; vec3 body=mix(mix(vec3(.24,.20,.19),vec3(.76,.64,.59),day),mix(vec3(.17,.155,.15),vec3(.85,.76,.71),day),smoothstep(-.03,.03,ch))+(.03*noise(t*14.)-.015)*(1.-ct);
+  float rib=smoothstep(.030,.018,abs(ch+.055))*smoothstep(.42,.62,abs(sin(atan(t.y,t.x)*7.+.4))); body=mix(body,mix(vec3(.58,.55,.49),vec3(.97,.95,.87),day),rib*mix(.75,1.,day));
+  float heart=length((t-vec2(.07,-.27))/vec2(.40,.44)); body=mix(body,mix(mix(vec3(.42,.20,.19),vec3(.70,.37,.35),day),mix(vec3(.27,.13,.13),vec3(.58,.28,.27),day),heart)+.03*noise(t*20.),smoothstep(1.03,.97,heart));
+  float sp=min(length((t-vec2(0.,.80))/vec2(.17,.15)),length((t-vec2(0.,1.03))/vec2(.05,.12))); body=mix(body,mix(vec3(.62,.59,.53),vec3(.96,.93,.85),day)-.10*noise(t*40.),smoothstep(1.05,.96,sp));
+  body=mix(body,mix(vec3(.13,.11,.105),vec3(.52,.40,.37),day),smoothstep(1.1,.9,length((t-vec2(0.,.955))/vec2(.06,.045))));
   if(ct>.5) body=vec3(dot(body,vec3(.33)))*1.9+.03;
   vec3 col=mix(body,bg,smoothstep(-.005,.005,ch));
   if(e>-soft){
@@ -52,7 +54,7 @@ void main(){
     }
     lung=mix(lung*.55,lung,smoothstep(0.,.035,e)); col=mix(col,lung,smoothstep(-soft,soft,e));
   }
-  if(round>0.){ float d=length(p); col=mix(col,vec3(.72,.70,.66),smoothstep(.965,.975,d)); col=mix(col,bg,smoothstep(.99,1.,d)); }
+  if(round>0.){ float d=length(p); col=mix(col,mix(vec3(.72,.70,.66),vec3(.40,.41,.38),day),smoothstep(.965,.975,d)); col=mix(col,bg,smoothstep(.99,1.,d)); }
   o=vec4(col,1);
 }`;
 
@@ -122,7 +124,7 @@ export class Foam {
     this.canvas = canvas; const gl = this.gl = canvas.getContext('webgl2', { antialias: false, alpha: false }); if (!gl) throw new Error('WebGL 2 is not available');
     this.cell = program(gl, VS_CELL, FS_CELL, ['corner', 'cell', 'tint', 'id']); this.full = program(gl, VS_FULL, FS_FULL, ['corner']);
     this.quad = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, this.quad); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
-    this.data = gl.createBuffer(); this.fbo = gl.createFramebuffer(); this.ct = false;
+    this.data = gl.createBuffer(); this.fbo = gl.createFramebuffer(); this.ct = this.light = false;
     // Inset lenses: centre in lung coordinates, magnification, and place on the canvas as fractions (x, y from top, width).
     this.lenses = [{ at: [.72, -.5], zoom: 5.5 }, { at: [.62, .6], zoom: 5.5 }];
     canvas.addEventListener('webglcontextlost', e => e.preventDefault());
@@ -170,11 +172,11 @@ export class Foam {
     for (const [loc, size, off] of [[1, 4, 0], [2, 4, 16], [3, 1, 32]]) { gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 36, off); gl.vertexAttribDivisor(loc, 1); }
     gl.enable(gl.SCISSOR_TEST);
     for (const v of views) { gl.viewport(v.x, v.y, v.w, v.h); gl.scissor(v.x, v.y, v.w, v.h); gl.uniform4fv(this.cell.u('view'), v.view); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n); }
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.disable(gl.DEPTH_TEST); gl.scissor(0, 0, this.W, this.H); gl.clearColor(.055, .066, .062, 1); gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.disable(gl.DEPTH_TEST); gl.scissor(0, 0, this.W, this.H); gl.clearColor(...this.light && !this.ct ? [.988, .984, .969] : [.055, .066, .062], 1); gl.clear(gl.COLOR_BUFFER_BIT);
     gl.useProgram(this.full.p); for (const loc of [1, 2, 3]) { gl.disableVertexAttribArray(loc); gl.vertexAttribDivisor(loc, 0); }
     gl.bindBuffer(gl.ARRAY_BUFFER, this.quad); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
     this.tex.forEach((t, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); }); const u = this.full.u; gl.uniform1i(u('A'), 0); gl.uniform1i(u('B'), 1);
-    gl.uniform2f(u('px'), 1 / this.W, 1 / this.H); gl.uniform1f(u('scale'), pack.scale); gl.uniform1f(u('ct'), this.ct ? 1 : 0);
+    gl.uniform2f(u('px'), 1 / this.W, 1 / this.H); gl.uniform1f(u('scale'), pack.scale); gl.uniform1f(u('ct'), this.ct ? 1 : 0); gl.uniform1f(u('light'), this.light ? 1 : 0);
     const mean = Math.sqrt((AREAS[0] + AREAS[1]) / n / Math.PI) * pack.scale;
     for (const v of views) {
       gl.viewport(v.x, v.y, v.w, v.h); gl.scissor(v.x, v.y, v.w, v.h); gl.uniform4fv(u('view'), v.view); gl.uniform4f(u('rect'), v.x / this.W, v.y / this.H, v.w / this.W, v.h / this.H);

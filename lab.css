@@ -1,4 +1,3 @@
-:root{--lab-a:#74b0e4;--lab-b:#e08a74;--lab-over:#e0705c;--lab-collapse:#a9b5b0}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.5 "IBM Plex Sans",system-ui,sans-serif}
@@ -48,7 +47,7 @@ tbody th{font-weight:400}
 #controls output,#play-controls output{font:500 14px "IBM Plex Mono",monospace}
 #controls input,#play-controls input{grid-column:1/-1;width:100%;margin:6px 0 0;accent-color:var(--trace-paw);min-height:22px}
 .patients{display:grid;grid-template-columns:1fr 1fr;gap:16px;min-width:0}
-.patient{min-width:0;background:var(--mon-bg);color:var(--mon-text);border-top:3px solid var(--p)}
+.patient{min-width:0;background:var(--mon-bg);color:var(--mon-text);border:1px solid var(--mon-border);border-top:3px solid var(--p)}
 .patient header{display:flex;gap:10px;align-items:center;padding:8px 10px}
 .patient h2{margin:0;font-size:1.1rem;color:var(--p);white-space:nowrap}
 .patient select{font:inherit;font-size:14px;min-width:0;flex:1;min-height:34px;background:var(--mon-panel);color:var(--mon-text);border:1px solid var(--mon-border);padding:4px 6px}
@@ -61,7 +60,7 @@ tbody th{font-weight:400}
 .reads dt{font-size:12px;line-height:1.3;color:var(--mon-axis)}
 .reads dd{margin:2px 0 0;font:500 17px "IBM Plex Mono",monospace;white-space:nowrap}
 .reads small{font-size:11px;color:var(--mon-axis)}
-.reads .hot{color:#f08a72}
+.reads .hot{color:var(--mon-hot)}
 
 .legend{list-style:none;display:flex;flex-wrap:wrap;gap:6px 22px;margin:12px 0 0 252px;padding:0;font-size:13px;color:var(--muted)}
 .legend i{display:inline-block;width:14px;height:14px;margin-right:7px;vertical-align:-2px}
@@ -72,9 +71,10 @@ tbody th{font-weight:400}
 .tabs button{background:none;border:0;border-bottom:2px solid transparent;color:var(--muted);white-space:nowrap}
 .tabs button[aria-selected=true]{color:var(--ink);border-color:var(--accent)}
 .chart{display:block;width:100%;background:var(--mon-bg)}
+#pv{border:1px solid var(--mon-border)}
 .tall{height:340px;max-width:900px}
 .pair{display:grid;grid-template-columns:1fr 1fr;gap:16px}
-.eit{background:var(--mon-bg);color:var(--mon-text);border-top:3px solid var(--p);padding:10px;min-width:0}
+.eit{background:var(--mon-bg);color:var(--mon-text);border:1px solid var(--mon-border);border-top:3px solid var(--p);padding:10px;min-width:0}
 .eit h3{margin:0 0 6px;font-size:1.05rem;color:var(--p)}
 .eit h4{margin:0 0 4px;font-size:13px;font-weight:500;line-height:1.25}
 .eit p{margin:10px 0;font-size:14px}
@@ -129,7 +129,7 @@ p.intro{margin:0 0 12px}
 .stage{position:relative}
 .covered .stage::after{content:"The lung is hidden. Use the pressures.";position:absolute;inset:0;display:grid;place-items:center;text-align:center;background:var(--mon-panel);color:var(--mon-axis);font-size:16px;padding:20px}
 .covered .states{display:none}
-.states{display:flex;height:26px;margin:0 10px 10px;background:#000}
+.states{display:flex;height:26px;margin:0 10px 10px;background:var(--mon-grid)}
 .states i{display:block;overflow:hidden;font:500 12px/26px "IBM Plex Mono",monospace;text-align:center;color:#0d1110;transition:width .5s ease-out}
 .states .safe{background:#83bccd}.states .over{background:#e8793f}.states .cyclic{background:#b38cfa}.states .closed{background:#8a3234;color:#f3e6e4}.states .consolidated{background:#3f2a33;color:#d9c9cf}
 [data-view=play] .lesson-read,[data-view=play] .extra,.patients:not(.all) .extra:not(.key),[data-view=play] .flow,[data-view=play] .patient select{display:none}

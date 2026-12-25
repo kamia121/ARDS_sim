@@ -7,7 +7,7 @@ const url = process.env.BASE_URL ?? 'http://127.0.0.1:5173/', browser = await ch
 const lit = (page, i = 0) => page.evaluate(i => new Promise(done => requestAnimationFrame(() => { const c = document.querySelectorAll('.lung')[i], o = Object.assign(document.createElement('canvas'), { width: c.width, height: c.height }), g = o.getContext('2d'); g.drawImage(c, 0, 0); const d = g.getImageData(0, 0, o.width, o.height).data; let n = 0; for (let k = 0; k < d.length; k += 4) if (d[k] + d[k + 1] + d[k + 2] > 120) n++; done(n / (d.length / 4)); })), i);
 try {
   await Promise.all([[390, 844], [1280, 900]].map(async ([width, height]) => {
-    const page = await browser.newPage({ viewport: { width, height } }); page.on('pageerror', e => errors.push(`${width}: ${e.message}`));
+    const page = await browser.newPage({ viewport: { width, height }, colorScheme: 'dark' }); page.on('pageerror', e => errors.push(`${width}: ${e.message}`));
     await page.goto(url); await page.waitForTimeout(1500); await page.locator('.stage').first().scrollIntoViewIfNeeded(); await page.waitForTimeout(500);
     assert.ok(await lit(page) > .3, `${width}: the lung is drawn`);
     await page.locator('#play-controls input').first().focus(); await page.keyboard.press('ArrowRight'); await page.click('#lock'); assert.match(await page.innerText('#verdict'), /The target for this lung was PEEP \d+/);

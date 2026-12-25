@@ -8,7 +8,7 @@ import { tidalImage, distribution, GRID } from './eit.js';
 import { initPlay } from './play.js';
 import { START, ventFor } from './cases.js';
 
-const $ = id => document.getElementById(id), SEED = 7, NAMES = ['A', 'B'], COLORS = ['#74b0e4', '#e08a74'];
+const $ = id => document.getElementById(id), SEED = 7, NAMES = ['A', 'B'], COLORS = ['var(--lab-a)', 'var(--lab-b)'], TRACES = ['a', 'b']; // TRACES: chartTheme() keys for canvas drawing
 const pct = x => `${Math.round(100 * x)}%`;
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const press = (buttons, on) => buttons.forEach(b => b.setAttribute('aria-pressed', on(b)));
@@ -57,7 +57,7 @@ const patients = NAMES.map((name, i) => {
   root.append(el('header', {}, title, select), line, stage, bar, reads, strip, flow);
   $('patients').append(root);
   const p = { name, root, title, stage, bar, seen: true, select, line, canvas, foam, values, vent: { ...DEFAULT_VENT }, kind: 'high', shown: -1,
-    paw: new Strip(strip, { label: 'Airway and alveolar pressure', unit: 'cmH2O', min: 0, max: 30, colors: [COLORS[i], '#8e9389'] }), flow: new Strip(flow, { label: 'Flow', unit: 'L/s', min: -1, max: 1, colors: [COLORS[i]] }) };
+    paw: new Strip(strip, { label: 'Airway and alveolar pressure', unit: 'cmH2O', min: 0, max: 30, colors: [TRACES[i], 'axis'] }), flow: new Strip(flow, { label: 'Flow', unit: 'L/s', min: -1, max: 1, colors: [TRACES[i]] }) };
   select.onchange = () => { load(p, select.value, p.vent, 12, p.regional); leave(); refreshPanel(); };
   new IntersectionObserver(([e]) => { p.seen = e.isIntersecting; redraw = true; }).observe(stage);
   return p;
@@ -204,7 +204,7 @@ function drawRelease() {
 }
 function drawLoops() {
   const loops = [], limits = []; let yMax = 2, xMax = 40;
-  patients.forEach((p, i) => { const s = p.sim, top = 3 * s.lastEI.v0 / 1000; loops.push({ points: s.lastLoop, color: COLORS[i], label: `Patient ${p.name}` }); limits.push({ points: [[0, top], [60, top]], color: COLORS[i], dash: [5, 4], label: `${p.name}: capacity of open lung` }); yMax = Math.max(yMax, top * 1.1); xMax = Math.max(xMax, Math.ceil(s.breath.pplat / 10 + .5) * 10); });
+  patients.forEach((p, i) => { const s = p.sim, top = 3 * s.lastEI.v0 / 1000; loops.push({ points: s.lastLoop, color: TRACES[i], label: `Patient ${p.name}` }); limits.push({ points: [[0, top], [60, top]], color: TRACES[i], dash: [5, 4], label: `${p.name}: capacity of open lung` }); yMax = Math.max(yMax, top * 1.1); xMax = Math.max(xMax, Math.ceil(s.breath.pplat / 10 + .5) * 10); });
   drawPV($('pv'), { loops, limits, xMax, yMax: Math.ceil(yMax * 2) / 2 });
 }
 
@@ -223,7 +223,7 @@ document.querySelectorAll('[data-speed]').forEach(b => b.onclick = () => setSpee
 $('skip').onclick = () => { for (const p of patients) { p.sim.run(40, .02); p.paw.clear(); p.flow.clear(); readouts(p); } redraw = true; };
 const ct = on => { press(document.querySelectorAll('[data-ct]'), b => (b.dataset.ct === '1') === on); patients.forEach(p => { if (p.foam) p.foam.ct = on; }); redraw = true; };
 document.querySelectorAll('[data-ct]').forEach(b => b.onclick = () => ct(b.dataset.ct === '1'));
-let redraw = true; addEventListener('resize', () => { redraw = dirty = true; });
+let redraw = true, repaint = false; addEventListener('resize', () => { redraw = dirty = true; });
 /** Lowers the resolution of the lung picture if the browser cannot keep up. */
 let previous = 0, average = 16;
 function slow(now) { const gap = now - previous; previous = now; if (gap > 250) return; average += (gap - average) * .02; if (average > 34 && Foam.limit > 1) { Foam.limit = Math.max(1, Foam.limit - .5); average = 16; } }
@@ -240,13 +240,18 @@ function frame(now) {
       p.foam?.settle(fast ? p.sim.lastEE.gas : null); if (bar && p.sim.breath.vtkg >= 1) p.bar.show(p.sim.breath.states); if (!fast) readouts(p);
     }
   }
-  if (playing || redraw || dirty) { for (const p of patients) { if (!shown(p)) continue; if (p.seen && !p.covered) p.foam?.draw(playing ? dt : 0); p.paw.draw(); p.flow.draw(); } redraw = false; }
+  if (playing || redraw || dirty) { for (const p of patients) { if (!shown(p)) continue; if ((p.seen || repaint) && !p.covered) p.foam?.draw(playing ? dt : 0); p.paw.draw(); p.flow.draw(); } redraw = repaint = false; }
   if (dirty) { dirty = false; if (view !== 'play') { if (panel === 'pv') drawLoops(); if (panel === 'eit') drawEit(); if (panel === 'regions') drawRelease(); if (panel === 'compare') drawCompare(); } }
 }
 
 /* ---------- page ---------- */
 const dark = matchMedia('(prefers-color-scheme: dark)'), theme = () => document.documentElement.dataset.theme || (dark.matches ? 'dark' : 'light');
-const showTheme = () => { $('theme').textContent = theme() === 'dark' ? 'Light mode' : 'Dark mode'; };
+/** Labels the button and redraws every canvas, so that a change shows at once, also while paused. */
+const showTheme = () => {
+  const now = theme(); $('theme').textContent = now === 'dark' ? 'Light mode' : 'Dark mode';
+  document.querySelector('meta[name="theme-color"]').content = getComputedStyle(document.documentElement).getPropertyValue('--paper').trim();
+  patients.forEach(p => { if (p.foam) p.foam.light = now === 'light'; }); repaint = redraw = dirty = true;
+};
 $('theme').onclick = () => { const next = theme() === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = next; try { localStorage.setItem('ards-theme', next); } catch {} showTheme(); };
 dark.addEventListener('change', showTheme);
 const PAGES = ['guide', 'evidence']; let view = null;

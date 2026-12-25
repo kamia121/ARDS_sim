@@ -1,4 +1,4 @@
-// Canvas-2D charts for the dark monitor panels. No dependencies.
+// Canvas-2D charts. Colors come from the theme tokens at each draw. No dependencies.
 // Canvases take their size from CSS: give each one an explicit width and height.
 
 const FONT = '11px "IBM Plex Sans", system-ui, sans-serif';
@@ -9,6 +9,7 @@ export function chartTheme() {
   const v = (name, fallback) => css.getPropertyValue(name).trim() || fallback;
   return {
     bg: v('--mon-bg', '#111412'), grid: v('--mon-grid', '#1e2420'),
+    regions: ['#f0c066', '#8fd0a4', '#6fb1e6', '#c39bf2'].map((c, i) => v(`--region-${i + 1}`, c)),
     axis: v('--mon-axis', '#8e9389'), text: v('--mon-text', '#ece9e1'),
     a: v('--lab-a', '#74b0e4'), b: v('--lab-b', '#e08a74'),
     over: v('--lab-over', '#cf604e'), collapse: v('--lab-collapse', '#8d9994'),
@@ -148,7 +149,7 @@ export class Strip {
     const phase = t => (t / seconds) % 1;
     g.lineWidth = 1.75;
     this.v.forEach((vals, s) => {
-      g.strokeStyle = this.colors[s] ?? (s ? th.b : th.a);
+      g.strokeStyle = th[this.colors[s]] ?? this.colors[s] ?? (s ? th.b : th.a);
       g.beginPath();
       let px = 2, pt = -Infinity;
       for (let k = this.n; k > 0; k--) {
@@ -181,7 +182,7 @@ export function drawPV(canvas, { loops = [], limits = [], xMax = 60, yMax = 3 } 
     if (!l.label) return;
     const s = fit(g, l.label, w - 18), need = width(g, s) + 14;
     if (kx + need > w - 2) { kx = 2; row++; }
-    const y = 8 + row * 14, color = l.color ?? (i ? th.b : th.a);
+    const y = 8 + row * 14, color = th[l.color] ?? l.color ?? (i ? th.b : th.a);
     line(g, kx, y, kx + 10, y, color, 2);
     text(g, s, kx + 14, y, th.text);
     kx += need + 10;
@@ -206,14 +207,14 @@ export function drawPV(canvas, { loops = [], limits = [], xMax = 60, yMax = 3 } 
   g.clip();
   g.lineWidth = 1.75;
   for (const l of limits) {
-    g.strokeStyle = l.color ?? th.axis;
+    g.strokeStyle = th[l.color] ?? l.color ?? th.axis;
     g.setLineDash(Array.isArray(l.dash) ? l.dash : [5, 4]);
     path(l.points);
     g.stroke();
   }
   g.setLineDash([]);
   loops.forEach((l, i) => {
-    g.strokeStyle = l.color ?? (i ? th.b : th.a);
+    g.strokeStyle = th[l.color] ?? l.color ?? (i ? th.b : th.a);
     path(l.points);
     g.closePath();
     g.stroke();
@@ -242,7 +243,7 @@ export function drawPV(canvas, { loops = [], limits = [], xMax = 60, yMax = 3 } 
     boxes.push(box);
     g.fillStyle = th.bg;
     g.fillRect(box.x - 2, box.y, box.w + 4, box.h);
-    text(g, s, box.x, box.y + 6.5, l.color ?? th.axis);
+    text(g, s, box.x, box.y + 6.5, th[l.color] ?? l.color ?? th.axis);
   }
 }
 
@@ -324,15 +325,13 @@ export function drawTitration(canvas, { peep = [], collapse = [], over = [], tru
 
 /* ---------- regional pressure during the breath out ---------- */
 
-const REGION_COLORS = ['#f0c066', '#8fd0a4', '#6fb1e6', '#c39bf2'];
-
 /** rows: [seconds from the start of the breath out, airway pressure, then one pressure for each region]. faint marks regions with almost no open lung. */
 export function drawRegions(canvas, { rows = [], names = [], faint = [] } = {}) {
   const c = setup(canvas);
   if (!c || rows.length < 2) return;
   const { g, w, h, th } = c;
   text(g, fit(g, 'Pressure in each region (cmH2O)', w - 4), 2, 8, th.axis);
-  const series = [{ name: 'Airway', color: th.axis, dash: [4, 3] }, ...names.map((name, r) => ({ name: faint[r] ? `${name} (almost no open lung)` : name, color: REGION_COLORS[r], faint: faint[r] }))];
+  const series = [{ name: 'Airway', color: th.axis, dash: [4, 3] }, ...names.map((name, r) => ({ name: faint[r] ? `${name} (almost no open lung)` : name, color: th.regions[r], faint: faint[r] }))];
   let kx = 2, key = 1;
   for (const s of series) {
     const need = width(g, s.name) + 24; if (kx > 2 && kx + need > w) { kx = 2; key++; }
